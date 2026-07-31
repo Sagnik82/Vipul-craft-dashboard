@@ -1,0 +1,2408 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="ProcureIQ — indent & procurement intelligence dashboard.">
+<title>ProcureIQ — Indent Intelligence</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%236366f1'/><text x='16' y='23' font-size='20' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>P</text></svg>">
+<style>
+/* ============ DESIGN TOKENS ============ */
+:root{
+  color-scheme: light;
+  --font: 'Inter','Segoe UI',system-ui,-apple-system,sans-serif;
+  --r-sm:10px; --r-md:16px; --r-lg:22px; --r-xl:28px;
+  --sp-1:6px; --sp-2:12px; --sp-3:18px; --sp-4:24px; --sp-5:34px;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --ease-in:cubic-bezier(.4,0,.2,1);
+  --accent:#6366f1; --accent2:#8b5cf6; --accent3:#06b6d4;
+  --ok:#10b981; --warn:#f59e0b; --danger:#ef4444; --info:#3b82f6;
+  --grad:linear-gradient(135deg,#6366f1,#8b5cf6 55%,#06b6d4);
+}
+/* LIGHT */
+[data-theme="light"]{
+  --bg:#eef1f8; --bg2:#e5e9f5;
+  --glass:rgba(255,255,255,.72);
+  --glass-brd:rgba(255,255,255,.9);
+  --card:rgba(255,255,255,.78);
+  --ink:#111827; --ink2:#4b5563; --ink3:#8b93a7;
+  --line:rgba(17,24,39,.08);
+  --shadow:0 10px 40px -12px rgba(31,41,80,.28);
+  --shadow-sm:0 4px 18px -8px rgba(31,41,80,.25);
+  --hover:rgba(99,102,241,.08);
+  --grid:rgba(17,24,39,.06);
+  --blob1:rgba(99,102,241,.30); --blob2:rgba(6,182,212,.22); --blob3:rgba(139,92,246,.22);
+}
+/* DARK */
+[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0a0d1a; --bg2:#0f1424;
+  --glass:rgba(22,27,45,.66);
+  --glass-brd:rgba(255,255,255,.08);
+  --card:rgba(22,27,46,.62);
+  --ink:#f1f4fb; --ink2:#a9b2c9; --ink3:#6b7490;
+  --line:rgba(255,255,255,.08);
+  --shadow:0 18px 50px -15px rgba(0,0,0,.6);
+  --shadow-sm:0 8px 24px -12px rgba(0,0,0,.55);
+  --hover:rgba(99,102,241,.16);
+  --grid:rgba(255,255,255,.06);
+  --blob1:rgba(99,102,241,.40); --blob2:rgba(6,182,212,.28); --blob3:rgba(139,92,246,.30);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--font); background:var(--bg); color:var(--ink);
+  overflow-x:hidden; transition:background .5s var(--ease),color .4s var(--ease);
+  -webkit-font-smoothing:antialiased; min-height:100vh;
+}
+/* animated ambient background blobs */
+.bg-fx{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(80px);opacity:.9;animation:float 18s var(--ease-in) infinite}
+.blob.b1{width:520px;height:520px;background:var(--blob1);top:-140px;left:-100px}
+.blob.b2{width:460px;height:460px;background:var(--blob2);bottom:-160px;right:-80px;animation-delay:-6s}
+.blob.b3{width:380px;height:380px;background:var(--blob3);top:40%;left:55%;animation-delay:-11s}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(60px,40px) scale(1.1)}66%{transform:translate(-40px,30px) scale(.95)}}
+
+/* ============ LAYOUT ============ */
+.app{position:relative;z-index:1;display:flex;min-height:100vh}
+/* SIDEBAR */
+.sidebar{
+  width:256px;flex-shrink:0;position:sticky;top:0;height:100vh;
+  background:var(--glass);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  border-right:1px solid var(--line);
+  display:flex;flex-direction:column;padding:var(--sp-4) var(--sp-3);
+  transition:width .45s var(--ease);z-index:40;
+}
+.sidebar.collapsed{width:78px}
+.brand{display:flex;align-items:center;gap:12px;padding:0 6px var(--sp-4);white-space:nowrap}
+.logo{width:40px;height:40px;border-radius:12px;background:var(--grad);flex-shrink:0;
+  display:grid;place-items:center;color:#fff;font-weight:800;font-size:19px;
+  box-shadow:0 8px 20px -6px var(--accent);animation:pulseglow 4s ease-in-out infinite}
+@keyframes pulseglow{0%,100%{box-shadow:0 8px 20px -6px var(--accent)}50%{box-shadow:0 8px 30px -4px var(--accent2)}}
+.brand-txt{font-weight:800;font-size:18px;letter-spacing:-.3px;transition:opacity .3s}
+.brand-txt small{display:block;font-weight:500;font-size:10.5px;color:var(--ink3);letter-spacing:.5px}
+.sidebar.collapsed .brand-txt,.sidebar.collapsed .nav-label,.sidebar.collapsed .side-foot span{opacity:0;width:0;overflow:hidden;pointer-events:none}
+.nav{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.nav-h{font-size:10.5px;font-weight:700;letter-spacing:1.2px;color:var(--ink3);padding:14px 12px 6px;text-transform:uppercase}
+.sidebar.collapsed .nav-h{opacity:0}
+.nav-item{display:flex;align-items:center;gap:14px;padding:11px 12px;border-radius:12px;cursor:pointer;
+  color:var(--ink2);font-weight:600;font-size:14px;position:relative;white-space:nowrap;
+  transition:background .25s var(--ease),color .25s,transform .2s var(--ease)}
+.nav-item svg{width:20px;height:20px;flex-shrink:0;stroke-width:2}
+.nav-item:hover{background:var(--hover);color:var(--ink);transform:translateX(3px)}
+.nav-item.active{color:#fff;background:var(--grad);box-shadow:var(--shadow-sm)}
+.nav-item.active::before{content:'';position:absolute;left:-8px;top:50%;transform:translateY(-50%);
+  width:4px;height:22px;border-radius:4px;background:var(--accent)}
+.nav-label{transition:opacity .3s}
+.nav-badge{margin-left:auto;font-size:11px;font-weight:700;background:var(--danger);color:#fff;padding:1px 7px;border-radius:20px}
+.nav-item.active .nav-badge{background:rgba(255,255,255,.25)}
+.side-foot{margin-top:auto;display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;
+  background:var(--card);border:1px solid var(--line)}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--grad);flex-shrink:0;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px}
+.side-foot span{font-size:13px;font-weight:600;white-space:nowrap}
+.side-foot span small{display:block;color:var(--ink3);font-weight:500;font-size:11px}
+
+/* MAIN */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+/* TOPBAR */
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:var(--sp-3);
+  padding:14px var(--sp-4);background:var(--glass);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  border-bottom:1px solid var(--line)}
+.hamb{width:40px;height:40px;border-radius:11px;border:1px solid var(--line);background:var(--card);
+  display:grid;place-items:center;cursor:pointer;color:var(--ink2);transition:.25s var(--ease);flex-shrink:0}
+.hamb:hover{color:var(--accent);transform:scale(1.06)}
+.page-title{font-weight:800;font-size:19px;letter-spacing:-.4px}
+.page-title small{display:block;font-weight:500;font-size:12px;color:var(--ink3)}
+.search{margin-left:auto;position:relative;width:min(340px,38vw)}
+.search input{width:100%;padding:11px 14px 11px 42px;border-radius:14px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);font-size:13.5px;font-family:var(--font);outline:none;transition:.3s var(--ease)}
+.search input:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--hover)}
+.search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--ink3)}
+.icon-btn{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+  display:grid;place-items:center;cursor:pointer;color:var(--ink2);position:relative;transition:.25s var(--ease);flex-shrink:0}
+.icon-btn:hover{color:var(--accent);transform:translateY(-2px);box-shadow:var(--shadow-sm)}
+.icon-btn svg{width:20px;height:20px}
+.dot{position:absolute;top:9px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--danger);border:2px solid var(--glass);
+  animation:ping 2s var(--ease) infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(239,68,68,.5)}70%{box-shadow:0 0 0 7px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+.tprofile{display:flex;align-items:center;gap:10px;padding:5px 12px 5px 5px;border-radius:30px;border:1px solid var(--line);
+  background:var(--card);cursor:pointer;transition:.25s var(--ease)}
+.tprofile:hover{box-shadow:var(--shadow-sm);transform:translateY(-1px)}
+.tprofile span{font-size:13px;font-weight:600}
+.tprofile span small{display:block;color:var(--ink3);font-weight:500;font-size:11px}
+
+/* dropdown */
+.dd{position:absolute;top:56px;right:0;width:320px;background:var(--glass);backdrop-filter:blur(24px);
+  border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow);padding:8px;
+  opacity:0;transform:translateY(-8px) scale(.98);pointer-events:none;transition:.3s var(--ease);z-index:60}
+.dd.open{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+.dd h4{font-size:13px;padding:10px 12px 8px;color:var(--ink2)}
+.notif{display:flex;gap:12px;padding:11px 12px;border-radius:12px;cursor:pointer;transition:background .2s}
+.notif:hover{background:var(--hover)}
+.notif .nd{width:34px;height:34px;border-radius:10px;flex-shrink:0;display:grid;place-items:center;color:#fff;font-weight:700}
+.notif p{font-size:13px;font-weight:600;line-height:1.35}
+.notif p small{display:block;font-weight:500;color:var(--ink3);font-size:11.5px;margin-top:2px}
+
+/* CONTENT */
+.content{padding:var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-4);max-width:1500px;width:100%}
+.view{display:none;flex-direction:column;gap:var(--sp-4)}
+.view.active{display:flex;animation:viewIn .55s var(--ease)}
+@keyframes viewIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.section-title{font-size:15px;font-weight:800;letter-spacing:-.2px;display:flex;align-items:center;gap:9px}
+.section-title .bar{width:4px;height:18px;border-radius:4px;background:var(--grad)}
+
+/* KPI GRID */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-3)}
+.card{background:var(--card);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid var(--glass-brd);border-radius:var(--r-lg);box-shadow:var(--shadow-sm);
+  padding:var(--sp-3);position:relative;overflow:hidden;transition:transform .4s var(--ease),box-shadow .4s var(--ease)}
+.card:hover{transform:translateY(-5px);box-shadow:var(--shadow)}
+.kpi{display:flex;flex-direction:column;gap:12px}
+.kpi-top{display:flex;justify-content:space-between;align-items:flex-start}
+.kpi-ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff}
+.kpi-ico svg{width:23px;height:23px}
+.kpi-label{font-size:12.5px;color:var(--ink2);font-weight:600}
+.kpi-val{font-size:30px;font-weight:800;letter-spacing:-1px;line-height:1}
+.kpi-val .pre{font-size:19px;color:var(--ink3);font-weight:700}
+.kpi-trend{font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px}
+.kpi-trend.up{color:var(--ok);background:rgba(16,185,129,.12)}
+.kpi-trend.down{color:var(--danger);background:rgba(239,68,68,.12)}
+.kpi-trend.neu{color:var(--info);background:rgba(59,130,246,.12)}
+
+/* CHART GRID */
+.grid-2{display:grid;grid-template-columns:1.6fr 1fr;gap:var(--sp-3)}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-3)}
+.chart-card{background:var(--card);backdrop-filter:blur(18px);border:1px solid var(--glass-brd);
+  border-radius:var(--r-lg);box-shadow:var(--shadow-sm);padding:var(--sp-4);transition:box-shadow .4s var(--ease),transform .4s var(--ease)}
+.chart-card:hover{box-shadow:var(--shadow)}
+.ch-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--sp-3);gap:10px}
+.ch-head h3{font-size:15px;font-weight:800;letter-spacing:-.2px}
+.ch-head p{font-size:12px;color:var(--ink3);margin-top:2px}
+.chips{display:flex;gap:6px}
+.chip{font-size:11.5px;font-weight:700;padding:6px 12px;border-radius:20px;border:1px solid var(--line);
+  background:transparent;color:var(--ink2);cursor:pointer;transition:.25s var(--ease)}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.active{background:var(--grad);color:#fff;border-color:transparent}
+.canvas-wrap{position:relative;height:300px}
+.canvas-wrap.sm{height:250px}
+
+/* TABLE */
+.tbl-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:var(--sp-3)}
+.tbl-search{position:relative;flex:1;min-width:200px}
+.tbl-search input{width:100%;padding:10px 12px 10px 38px;border-radius:12px;border:1px solid var(--line);
+  background:var(--bg);color:var(--ink);font-size:13px;font-family:var(--font);outline:none;transition:.25s}
+.tbl-search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--hover)}
+.tbl-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--ink3)}
+select.filt{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);
+  font-size:13px;font-family:var(--font);font-weight:600;cursor:pointer;outline:none;transition:.25s}
+select.filt:focus{border-color:var(--accent)}
+.tbl-scroll{overflow-x:auto;border-radius:var(--r-md)}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:820px}
+thead th{text-align:left;padding:12px 14px;font-size:11.5px;font-weight:700;color:var(--ink2);text-transform:uppercase;
+  letter-spacing:.5px;border-bottom:1.5px solid var(--line);cursor:pointer;user-select:none;white-space:nowrap;position:sticky;top:0;background:var(--card)}
+thead th:hover{color:var(--accent)}
+thead th .arw{opacity:.35;font-size:10px;margin-left:3px}
+thead th.sorted .arw{opacity:1;color:var(--accent)}
+tbody td{padding:13px 14px;border-bottom:1px solid var(--line);color:var(--ink);white-space:nowrap}
+tbody tr{transition:background .2s var(--ease);animation:rowIn .4s var(--ease) backwards}
+tbody tr:hover{background:var(--hover)}
+@keyframes rowIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+.pill{font-size:11px;font-weight:700;padding:4px 11px;border-radius:20px;display:inline-flex;align-items:center;gap:5px}
+.pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.ok{color:var(--ok);background:rgba(16,185,129,.12)}
+.pill.pend{color:var(--warn);background:rgba(245,158,11,.13)}
+.tag{font-size:11px;font-weight:600;padding:3px 9px;border-radius:8px;background:var(--hover);color:var(--accent)}
+.pager{display:flex;justify-content:space-between;align-items:center;margin-top:var(--sp-3);gap:10px;flex-wrap:wrap}
+.pager .info{font-size:12.5px;color:var(--ink3)}
+.pg-btns{display:flex;gap:6px}
+.pg-btn{min-width:34px;height:34px;padding:0 9px;border-radius:10px;border:1px solid var(--line);background:var(--bg);
+  color:var(--ink2);font-weight:700;font-size:13px;cursor:pointer;transition:.2s var(--ease)}
+.pg-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.pg-btn.active{background:var(--grad);color:#fff;border-color:transparent}
+.pg-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* ACTIVITY + CALENDAR */
+.feed{display:flex;flex-direction:column;gap:2px;max-height:360px;overflow-y:auto}
+.feed-item{display:flex;gap:13px;padding:12px 6px;position:relative}
+.feed-item:not(:last-child)::after{content:'';position:absolute;left:20px;top:38px;bottom:-6px;width:2px;background:var(--line)}
+.feed-ic{width:38px;height:38px;border-radius:11px;flex-shrink:0;display:grid;place-items:center;color:#fff;z-index:1}
+.feed-item p{font-size:13px;font-weight:600;line-height:1.4}
+.feed-item p small{display:block;color:var(--ink3);font-weight:500;font-size:11.5px;margin-top:2px}
+.cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cal-dow{text-align:center;font-size:10.5px;font-weight:700;color:var(--ink3);padding:4px 0}
+.cal-day{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;font-size:12.5px;font-weight:600;
+  position:relative;cursor:pointer;transition:.2s var(--ease)}
+.cal-day:hover{background:var(--hover)}
+.cal-day.muted{color:var(--ink3);opacity:.4}
+.cal-day.today{background:var(--grad);color:#fff}
+.cal-day .mk{position:absolute;bottom:5px;display:flex;gap:2px}
+.cal-day .mk i{width:5px;height:5px;border-radius:50%}
+/* task panel */
+.task{display:flex;align-items:center;gap:12px;padding:11px;border-radius:12px;border:1px solid var(--line);
+  margin-bottom:8px;transition:.25s var(--ease);cursor:pointer}
+.task:hover{border-color:var(--accent);background:var(--hover)}
+.chkbx{width:20px;height:20px;border-radius:6px;border:2px solid var(--ink3);flex-shrink:0;display:grid;place-items:center;transition:.2s;color:transparent}
+.task.done .chkbx{background:var(--ok);border-color:var(--ok);color:#fff}
+.task.done p{text-decoration:line-through;color:var(--ink3)}
+.task p{font-size:13px;font-weight:600;flex:1}
+.task p small{display:block;color:var(--ink3);font-weight:500;font-size:11px}
+.prio{font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px}
+.prio.hi{color:var(--danger);background:rgba(239,68,68,.12)}
+.prio.md{color:var(--warn);background:rgba(245,158,11,.12)}
+
+/* progress bars */
+.bar-row{margin-bottom:14px}
+.bar-row .bl{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;margin-bottom:6px}
+.bar-row .bl small{color:var(--ink3)}
+.track{height:9px;border-radius:8px;background:var(--grid);overflow:hidden}
+.fill{height:100%;border-radius:8px;background:var(--grad);width:0;transition:width 1.3s var(--ease)}
+
+/* FAB */
+.fab{position:fixed;bottom:28px;right:28px;width:60px;height:60px;border-radius:20px;background:var(--grad);
+  color:#fff;border:none;cursor:pointer;display:grid;place-items:center;box-shadow:0 12px 34px -8px var(--accent);
+  z-index:50;animation:fabFloat 3.5s var(--ease-in) infinite;transition:transform .3s var(--ease)}
+.fab:hover{transform:scale(1.12) rotate(90deg)}
+.fab svg{width:26px;height:26px}
+@keyframes fabFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+
+/* skeleton */
+.skeleton{position:fixed;inset:0;z-index:999;background:var(--bg);padding:var(--sp-4);display:flex;flex-direction:column;gap:20px;
+  transition:opacity .6s var(--ease)}
+.skeleton.hide{opacity:0;pointer-events:none}
+.sk{background:linear-gradient(90deg,var(--card) 25%,var(--hover) 37%,var(--card) 63%);
+  background-size:400% 100%;animation:shimmer 1.4s infinite;border-radius:var(--r-md)}
+@keyframes shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
+.sk-row{display:flex;gap:20px}
+.sk-topbar{height:60px}
+.sk-kpi{height:130px;flex:1}
+.sk-chart{height:320px}
+
+/* reveal on scroll */
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s var(--ease),transform .7s var(--ease)}
+.reveal.in{opacity:1;transform:translateY(0)}
+
+/* tooltip */
+[data-tip]{position:relative}
+[data-tip]::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%) translateY(4px);
+  background:var(--ink);color:var(--bg);font-size:11px;font-weight:600;padding:6px 10px;border-radius:8px;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:.25s var(--ease);z-index:70}
+[data-tip]:hover::after{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* toast */
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(120px);z-index:200;
+  background:var(--glass);backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:14px;
+  padding:14px 20px;box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;font-weight:600;font-size:13.5px;
+  transition:transform .5s var(--ease)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast .ti{width:30px;height:30px;border-radius:9px;background:var(--ok);color:#fff;display:grid;place-items:center}
+
+/* RESPONSIVE */
+@media(max-width:1150px){.kpi-grid{grid-template-columns:repeat(2,1fr)}.grid-2,.grid-3{grid-template-columns:1fr}}
+@media(max-width:820px){
+  .sidebar{position:fixed;left:0;top:0;transform:translateX(-100%);transition:transform .4s var(--ease);width:256px}
+  .sidebar.mobile-open{transform:translateX(0);box-shadow:var(--shadow)}
+  .sidebar.collapsed{width:256px}
+  .search{width:auto;flex:1}
+  .tprofile span,.brand-txt{display:none}
+  .content{padding:var(--sp-3)}
+  .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:35;opacity:0;pointer-events:none;transition:.3s}
+  .backdrop.show{opacity:1;pointer-events:auto}
+}
+@media(max-width:520px){.kpi-grid{grid-template-columns:1fr}.page-title small{display:none}}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:var(--ink3);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+
+/* ============ GLOBAL FILTER BAR ============ */
+.filter-bar{background:var(--card);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid var(--glass-brd);border-radius:var(--r-lg);box-shadow:var(--shadow-sm);padding:var(--sp-4)}
+.fb-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:var(--sp-3)}
+.fb-title{font-size:19px;font-weight:800;letter-spacing:-.4px}
+.fb-title span{color:var(--warn)}
+.fb-src{font-size:12px;color:var(--ink3);font-weight:600}
+.fb-src span{color:var(--ink2)}
+.fb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.fb-f{display:flex;flex-direction:column;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.6px;color:var(--ink3)}
+.fb-f select,.fb-f input{width:100%;padding:10px 12px;border-radius:11px;border:1px solid var(--line);
+  background:var(--bg);color:var(--ink);font-size:13px;font-family:var(--font);font-weight:600;outline:none;
+  transition:.25s var(--ease);cursor:pointer}
+.fb-f input{cursor:text}
+.fb-f select:focus,.fb-f input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--hover)}
+.fb-f input[type=date]::-webkit-calendar-picker-indicator{filter:var(--cal-ico,none);opacity:.6;cursor:pointer}
+[data-theme="dark"] .fb-f input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.8)}
+.fb-reset{padding:10px 18px;border-radius:11px;border:none;background:var(--warn);color:#3a2600;
+  font-size:13px;font-weight:800;font-family:var(--font);cursor:pointer;transition:.25s var(--ease);height:40px;align-self:end}
+.fb-reset:hover{filter:brightness(1.06);transform:translateY(-2px);box-shadow:0 8px 20px -8px var(--warn)}
+.fb-reset.hot{animation:resetPulse 2s var(--ease) infinite}
+@keyframes resetPulse{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.4)}50%{box-shadow:0 0 0 6px rgba(245,158,11,0)}}
+.fb-count{margin-top:var(--sp-3);font-size:12.5px;color:var(--ink3);font-weight:600}
+.fb-count b{color:var(--accent);font-weight:800}
+@media(max-width:520px){.fb-grid{grid-template-columns:1fr 1fr}.fb-reset{grid-column:1/-1}}
+
+
+/* ---- filter bar: live data actions ---- */
+.fb-head>div:first-child{min-width:0}
+.fb-src a{color:var(--accent);font-weight:700;text-decoration:none}
+.fb-src a:hover{text-decoration:underline}
+.fb-actions{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.fb-status{font-size:12px;font-weight:700;padding:5px 12px;border-radius:20px;white-space:nowrap}
+.fb-status.loading{color:var(--ink3);background:var(--hover)}
+.fb-status.live{color:var(--ok);background:rgba(16,185,129,.12)}
+.fb-status.cached{color:var(--warn);background:rgba(245,158,11,.13)}
+.fb-refresh{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:11px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink2);font-size:13px;font-weight:700;
+  font-family:var(--font);cursor:pointer;transition:.25s var(--ease)}
+.fb-refresh svg{width:16px;height:16px}
+.fb-refresh:hover{color:var(--accent);border-color:var(--accent);transform:translateY(-2px);box-shadow:var(--shadow-sm)}
+.fb-refresh.spin svg{animation:spin360 .9s linear infinite}
+@keyframes spin360{to{transform:rotate(360deg)}}
+@media(max-width:640px){.fb-head{flex-direction:column;align-items:flex-start}.fb-actions{width:100%;justify-content:space-between}}
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- SKELETON LOADER -->
+<div class="skeleton" id="skeleton">
+  <div class="sk sk-topbar"></div>
+  <div class="sk-row"><div class="sk sk-kpi"></div><div class="sk sk-kpi"></div><div class="sk sk-kpi"></div><div class="sk sk-kpi"></div></div>
+  <div class="sk-row"><div class="sk sk-chart" style="flex:1.6"></div><div class="sk sk-chart" style="flex:1"></div></div>
+</div>
+
+<div class="bg-fx"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+<div class="backdrop" id="backdrop"></div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo">P</div>
+      <div class="brand-txt">ProcureIQ<small>INDENT INTELLIGENCE</small></div>
+    </div>
+    <nav class="nav">
+      <div class="nav-h">Main</div>
+      <div class="nav-item active" data-view="overview">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10"/></svg>
+        <span class="nav-label">Overview</span></div>
+      <div class="nav-item" data-view="indents">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+        <span class="nav-label">Indents</span><span class="nav-badge" id="pendBadge">0</span></div>
+      <div class="nav-item" data-view="sites">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0H5m14 0h2M5 21H3m4-14h2m-2 4h2m-2 4h2m4-8h2m-2 4h2m-2 4h2"/></svg>
+        <span class="nav-label">Sites</span></div>
+      <div class="nav-item" data-view="vendors">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4zm6-4a3 3 0 11-3-3"/></svg>
+        <span class="nav-label">Vendors</span></div>
+      <div class="nav-h">Workspace</div>
+      <div class="nav-item" data-view="planner">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3M3 11h18M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span class="nav-label">Planner</span></div>
+      <div class="nav-item" data-view="reports">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m4 6V7m4 10v-3M4 4v16h16"/></svg>
+        <span class="nav-label">Reports</span></div>
+    </nav>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <header class="topbar">
+      <div class="hamb" id="hamb" data-tip="Toggle sidebar">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </div>
+      <div class="page-title" id="pageTitle">Overview<small id="pageSub">Procurement command center · Jul 2026</small></div>
+      <div class="search">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4-4"/></svg>
+        <input id="globalSearch" placeholder="Search indents, items, vendors…">
+      </div>
+      <div class="icon-btn" id="notifBtn" data-tip="Notifications">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 01-6 0v-1"/></svg>
+        <span class="dot"></span>
+        <div class="dd" id="notifDD">
+          <h4>Notifications</h4>
+          <div class="notif"><div class="nd" style="background:var(--warn)">!</div><p>3 indents awaiting delivery<small>BLK Hospital · Scrub Sink, Towel Rack</small></p></div>
+          <div class="notif"><div class="nd" style="background:var(--ok)">✓</div><p>Invoice HD/1199 received<small>House Deecor · ₹4,012 · 25 Jul</small></p></div>
+          <div class="notif"><div class="nd" style="background:var(--info)">₹</div><p>Billing variance flagged<small>Sansor E-Taps billed ₹1,780 over amount</small></p></div>
+          <div class="notif"><div class="nd" style="background:var(--accent)">+</div><p>New indent raised<small>CDA Office · Inter Module Systems</small></p></div>
+        </div>
+      </div>
+      <div class="icon-btn" id="themeBtn" data-tip="Toggle theme">
+        <svg id="themeIco" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- ============ GLOBAL FILTER BAR ============ -->
+      <section class="filter-bar reveal">
+        <div class="fb-head">
+          <div>
+            <div class="fb-title">Indent Tracker <span>Dashboard</span></div>
+            <div class="fb-src" id="fSrc">Source: Google Sheet (live) &middot; <span id="fTotal">&mdash;</span> line items</div>
+          </div>
+          <div class="fb-actions">
+            <span class="fb-status loading" id="dataStatus">Loading&hellip;</span>
+            <button class="fb-refresh" id="fRefresh" title="Fetch the latest data from the Google Sheet">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M20 9A8 8 0 006 5.3M4 15a8 8 0 0014 3.7"/></svg>
+              Refresh
+            </button>
+          </div>
+        </div>
+        <div class="fb-grid">
+          <label class="fb-f">SITE<select id="fSite"><option value="">All Sites</option></select></label>
+          <label class="fb-f">VENDOR<select id="fVendor"><option value="">All Vendors</option></select></label>
+          <label class="fb-f">DELIVERY STATUS<select id="fStatus"><option value="">All</option><option>Delivered</option><option>Pending</option></select></label>
+          <label class="fb-f">INDENT TYPE<select id="fType"><option value="">All</option></select></label>
+          <label class="fb-f">INDENT NUMBER<select id="fIndent"><option value="">All Indents</option></select></label>
+          <label class="fb-f">UNIT<select id="fUnit"><option value="">All Units</option></select></label>
+          <label class="fb-f">INVOICE<select id="fInvoice"><option value="">All Invoices</option></select></label>
+          <label class="fb-f">CREATED FROM<input type="date" id="fFrom"></label>
+          <label class="fb-f">CREATED TO<input type="date" id="fTo"></label>
+          <label class="fb-f fb-search">ITEM SEARCH<input type="text" id="fItem" placeholder="e.g. laminate, tiles"></label>
+          <button class="fb-reset" id="fReset">Reset Filters</button>
+        </div>
+        <div class="fb-count" id="fCount">Loading data &hellip;</div>
+      </section>
+
+      <!-- ============ OVERVIEW ============ -->
+      <section class="view active" id="view-overview">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="grid-2">
+          <div class="chart-card reveal">
+            <div class="ch-head">
+              <div><h3>Procurement Spend Trend</h3><p>Indent value raised per day</p></div>
+              <div class="chips" id="trendChips">
+                <button class="chip active" data-metric="amount">Ordered</button>
+                <button class="chip" data-metric="billed">Billed</button>
+              </div>
+            </div>
+            <div class="canvas-wrap"><canvas id="trendChart"></canvas></div>
+          </div>
+          <div class="chart-card reveal">
+            <div class="ch-head"><div><h3>Delivery Status</h3><p>Line items fulfilled vs pending</p></div></div>
+            <div class="canvas-wrap sm"><canvas id="statusChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="chart-card reveal">
+            <div class="ch-head"><div><h3>Spend by Site</h3><p>Total indent value across active sites</p></div></div>
+            <div class="canvas-wrap sm"><canvas id="siteChart"></canvas></div>
+          </div>
+          <div class="chart-card reveal">
+            <div class="ch-head"><div><h3>Top Vendors</h3><p>Highest value suppliers</p></div></div>
+            <div class="canvas-wrap sm"><canvas id="vendorChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="chart-card reveal">
+            <div class="ch-head"><div><h3>Recent Activity</h3><p>Latest procurement events</p></div></div>
+            <div class="feed" id="feed"></div>
+          </div>
+          <div class="chart-card reveal">
+            <div class="ch-head"><div><h3 class="cal-month">July 2026</h3><p>Order & delivery calendar</p></div></div>
+            <div>
+              <div class="cal-grid" id="calGrid"></div>
+              <div style="display:flex;gap:16px;margin-top:14px;font-size:11.5px;color:var(--ink3);font-weight:600">
+                <span style="display:flex;align-items:center;gap:6px"><i style="width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block"></i>Orders</span>
+                <span style="display:flex;align-items:center;gap:6px"><i style="width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block"></i>Deliveries</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ INDENTS (TABLE) ============ -->
+      <section class="view" id="view-indents">
+        <div class="chart-card">
+          <div class="ch-head"><div><h3>Indent Line Items</h3><p id="tblCount">— records</p></div></div>
+          <div class="tbl-scroll">
+            <table id="tbl">
+              <thead><tr>
+                <th data-k="indent">Indent # <span class="arw">↕</span></th>
+                <th data-k="site">Site <span class="arw">↕</span></th>
+                <th data-k="item">Item <span class="arw">↕</span></th>
+                <th data-k="qty">Qty <span class="arw">↕</span></th>
+                <th data-k="vendor">Vendor <span class="arw">↕</span></th>
+                <th data-k="amount">Amount <span class="arw">↕</span></th>
+                <th data-k="billed">Billed <span class="arw">↕</span></th>
+                <th data-k="status">Status <span class="arw">↕</span></th>
+              </tr></thead>
+              <tbody id="tblBody"></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <div class="info" id="pgInfo"></div>
+            <div class="pg-btns" id="pgBtns"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ SITES ============ -->
+      <section class="view" id="view-sites">
+        <div class="kpi-grid" id="siteKpis"></div>
+        <div class="grid-2">
+          <div class="chart-card">
+            <div class="ch-head"><div><h3>Site Spend Distribution</h3><p>Share of total procurement value</p></div></div>
+            <div class="canvas-wrap"><canvas id="siteDonut"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="ch-head"><div><h3>Delivery Completion by Site</h3><p>% of line items delivered</p></div></div>
+            <div id="siteBars" style="margin-top:8px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ VENDORS ============ -->
+      <section class="view" id="view-vendors">
+        <div class="chart-card">
+          <div class="ch-head"><div><h3>Vendor Performance</h3><p>Spend & line-item volume by supplier</p></div></div>
+          <div class="canvas-wrap" style="height:440px"><canvas id="vendorFull"></canvas></div>
+        </div>
+      </section>
+
+      <!-- ============ PLANNER ============ -->
+      <section class="view" id="view-planner">
+        <div class="grid-2">
+          <div class="chart-card">
+            <div class="ch-head"><div><h3>Open Tasks</h3><p>Follow-ups on pending indents</p></div></div>
+            <div id="taskList"></div>
+          </div>
+          <div class="chart-card">
+            <div class="ch-head"><div><h3 class="cal-month">July 2026</h3><p>Schedule</p></div></div>
+            <div><div class="cal-grid" id="calGrid2"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ REPORTS ============ -->
+      <section class="view" id="view-reports">
+        <div class="grid-3" id="reportKpis"></div>
+        <div class="chart-card">
+          <div class="ch-head"><div><h3>Billing Reconciliation</h3><p>Ordered value vs billed value by site</p></div></div>
+          <div class="canvas-wrap"><canvas id="reconChart"></canvas></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<button class="fab" id="fab" data-tip="New indent"><svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></button>
+<div class="toast" id="toast"><div class="ti">✓</div><span id="toastMsg">Done</span></div>
+<script>
+/* ================= LIVE DATA SOURCE ================= */
+const CSV_URL='https://docs.google.com/spreadsheets/d/e/2PACX-1vTJPKZiM6h_RLBsw_nE1YV487SsoMPp_F7-IprWMdRZHFHhH4GJVE9NHQxkZmCOybLElfuAtYPQw9aQ/pub?gid=560118213&single=true&output=csv';
+/* Last-known snapshot — used only if the live sheet can't be reached (offline / unpublished). */
+const FALLBACK = [
+{
+"sno": 1,
+"indent": "IN/26/07/21/02",
+"created": "2026-07-21",
+"site": "PHP Office",
+"item": "Wall Tiles Make Somany Justiue Light 2'X1'",
+"qty": 16.0,
+"units": "Box",
+"rate": 423.73,
+"amount": 6779.68,
+"vendor": "HK Enterprises",
+"orderPlaced": "2026-07-21",
+"delivered": 16.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-23",
+"invoice": "HK/2026-27/0356",
+"billed": 6779.68
+},
+{
+"sno": 2,
+"indent": "IN/26/07/21/02",
+"created": "2026-07-21",
+"site": "PHP Office",
+"item": "Floor Tiles Make Somany Etuas Cotlo 2'X2'",
+"qty": 2.0,
+"units": "box",
+"rate": 745.76,
+"amount": 1491.52,
+"vendor": "HK Enterprises",
+"orderPlaced": "2026-07-21",
+"delivered": 2.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-23",
+"invoice": "HK/2026-27/0356",
+"billed": 1491.53
+},
+{
+"sno": 3,
+"indent": "IN/26/07/21/02",
+"created": "2026-07-21",
+"site": "PHP Office",
+"item": "WC Make Somany White",
+"qty": 1.0,
+"units": "Nos",
+"rate": 7203.39,
+"amount": 7203.39,
+"vendor": "HK Enterprises",
+"orderPlaced": "2026-07-21",
+"delivered": 1.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-23",
+"invoice": "HK/2026-27/0356",
+"billed": 7203.39
+},
+{
+"sno": 4,
+"indent": "IN/26/07/23/01",
+"created": "2026-07-23",
+"site": "BLK Hospital",
+"item": "Mortise Handel D Type SS",
+"qty": 4.0,
+"units": "Nos",
+"rate": 1118.0,
+"amount": 4472.0,
+"vendor": "SC Marketing",
+"orderPlaced": "2026-07-23",
+"delivered": 4.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-23",
+"invoice": "DK/1308",
+"billed": 4472.0
+},
+{
+"sno": 5,
+"indent": "IN/26/07/23/01",
+"created": "2026-07-23",
+"site": "BLK Hospital",
+"item": "Mortise Lock Body EC SS ML110SS",
+"qty": 4.0,
+"units": "Nos",
+"rate": 698.0,
+"amount": 2792.0,
+"vendor": "SC Marketing",
+"orderPlaced": "2026-07-23",
+"delivered": 4.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-23",
+"invoice": "DK/1308",
+"billed": 2792.0
+},
+{
+"sno": 6,
+"indent": "IN/26/07/23/01",
+"created": "2026-07-23",
+"site": "BLK Hospital",
+"item": "Cylinder BSK 60mm SS CL100SS",
+"qty": 4.0,
+"units": "Nos",
+"rate": 496.0,
+"amount": 1984.0,
+"vendor": "SC Marketing",
+"orderPlaced": "2026-07-23",
+"delivered": 4.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-23",
+"invoice": "DK/1308",
+"billed": 1984.0
+},
+{
+"sno": 7,
+"indent": "IN/26/07/23/01",
+"created": "2026-07-23",
+"site": "BLK Hospital",
+"item": "Double Door Atachment Mortise Lock",
+"qty": 1.0,
+"units": "Nos",
+"rate": 572.0,
+"amount": 572.0,
+"vendor": "SC Marketing",
+"orderPlaced": "2026-07-23",
+"delivered": 1.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-23",
+"invoice": "DK/1308",
+"billed": 572.0
+},
+{
+"sno": 8,
+"indent": "IN/26/07/23/01",
+"created": "2026-07-23",
+"site": "BLK Hospital",
+"item": "SS Tower Bolt 8\"",
+"qty": 1.0,
+"units": "Nos",
+"rate": 143.0,
+"amount": 143.0,
+"vendor": "SC Marketing",
+"orderPlaced": "2026-07-23",
+"delivered": 1.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-23",
+"invoice": "DK/1308",
+"billed": 143.0
+},
+{
+"sno": 9,
+"indent": "IN/26/07/23/01",
+"created": "2026-07-23",
+"site": "BLK Hospital",
+"item": "Door Stopper Make Dorset",
+"qty": 4.0,
+"units": "Nos",
+"rate": null,
+"amount": 0.0,
+"vendor": "Fair Deal Enterprises",
+"orderPlaced": "2026-07-23",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 10,
+"indent": "IN/26/07/20/02",
+"created": "2026-07-20",
+"site": "BLK Hospital",
+"item": "Scrub Sink 900mm SS 304",
+"qty": 2.0,
+"units": "Nos",
+"rate": 45000.0,
+"amount": 90000.0,
+"vendor": "Om Healthcare",
+"orderPlaced": "2026-07-20",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 11,
+"indent": "IN/26/07/22/01",
+"created": "2026-07-22",
+"site": "BLK Hospital",
+"item": "Table Top Basin Size 510X360X120 FLSWHT5931",
+"qty": 4.0,
+"units": "Nos",
+"rate": 3715.0,
+"amount": 14860.0,
+"vendor": "House Deecor",
+"orderPlaced": "2026-07-22",
+"delivered": 4.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "HD/1186/26-27",
+"billed": 14860.0
+},
+{
+"sno": 12,
+"indent": "IN/26/07/22/01",
+"created": "2026-07-22",
+"site": "BLK Hospital",
+"item": "Bottle Trap -ALD-CHR-769 L300X190",
+"qty": 6.0,
+"units": "Nos",
+"rate": 1525.5,
+"amount": 9153.0,
+"vendor": "House Deecor",
+"orderPlaced": "2026-07-22",
+"delivered": 6.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "HD/1186/26-27",
+"billed": 9150.0
+},
+{
+"sno": 13,
+"indent": "IN/26/07/22/01",
+"created": "2026-07-22",
+"site": "BLK Hospital",
+"item": "Click Waste 32mm FT -ALDCHR727",
+"qty": 4.0,
+"units": "Nos",
+"rate": 850.0,
+"amount": 3400.0,
+"vendor": "House Deecor",
+"orderPlaced": "2026-07-22",
+"delivered": 4.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-25",
+"invoice": "HD/1199/26-27",
+"billed": 4012.0
+},
+{
+"sno": 14,
+"indent": "IN/26/07/22/01",
+"created": "2026-07-22",
+"site": "BLK Hospital",
+"item": "Angle Valve  - OPPCHR15053PM",
+"qty": 10.0,
+"units": "Nos",
+"rate": 985.0,
+"amount": 9850.0,
+"vendor": "House Deecor",
+"orderPlaced": "2026-07-22",
+"delivered": 10.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "HD/1186/26-27",
+"billed": 9850.0
+},
+{
+"sno": 15,
+"indent": "IN/26/07/22/01",
+"created": "2026-07-22",
+"site": "BLK Hospital",
+"item": "Paper Holder",
+"qty": 10.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "House Deecor",
+"orderPlaced": "2026-07-22",
+"delivered": 10.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "HD/1186/26-27",
+"billed": 6800.0
+},
+{
+"sno": 16,
+"indent": "IN/26/07/22/01",
+"created": "2026-07-22",
+"site": "BLK Hospital",
+"item": "Towel Rack 600mm ACN-CHR-1181S",
+"qty": 6.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "House Deecor",
+"orderPlaced": "2026-07-22",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 17,
+"indent": "IN/26/07/22/01",
+"created": "2026-07-22",
+"site": "BLK Hospital",
+"item": "Waste Pipe CP RO-WPC",
+"qty": 4.0,
+"units": "Nos",
+"rate": 100.0,
+"amount": 400.0,
+"vendor": "House Deecor",
+"orderPlaced": "2026-07-22",
+"delivered": 4.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "HD/1186/26-27",
+"billed": 400.0
+},
+{
+"sno": 18,
+"indent": "IN/26/07/22/01",
+"created": "2026-07-22",
+"site": "BLK Hospital",
+"item": "Steel Breaded Hose Pipe 450mm SBP-18",
+"qty": 4.0,
+"units": "Nos",
+"rate": 125.0,
+"amount": 500.0,
+"vendor": "House Deecor",
+"orderPlaced": "2026-07-22",
+"delivered": 4.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "HD/1186/26-27",
+"billed": 500.0
+},
+{
+"sno": 19,
+"indent": "IN/26/07/22/01",
+"created": "2026-07-22",
+"site": "BLK Hospital",
+"item": "Sansor E-Taps Pillar Cock AC/DC  Parry -T4701A1",
+"qty": 4.0,
+"units": "Nos",
+"rate": 6045.0,
+"amount": 24180.0,
+"vendor": "House Deecor",
+"orderPlaced": "2026-07-22",
+"delivered": 4.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-25",
+"invoice": "TY/26-27/1627",
+"billed": 25960.0
+},
+{
+"sno": 20,
+"indent": "IN/26/07/23/05",
+"created": "2026-07-23",
+"site": "CDA Okhla",
+"item": "Water Based Primer",
+"qty": 40.0,
+"units": "Ltr",
+"rate": null,
+"amount": null,
+"vendor": "Roy Paints Pvt Ltd",
+"orderPlaced": "2026-07-23",
+"delivered": null,
+"status": "Delivered",
+"deliveryDate": "2026-07-23",
+"invoice": "G-11956",
+"billed": 22057.0
+},
+{
+"sno": 21,
+"indent": "IN/26/07/23/05",
+"created": "2026-07-23",
+"site": "CDA Okhla",
+"item": "NC Putty",
+"qty": 8.0,
+"units": "Kg",
+"rate": null,
+"amount": null,
+"vendor": "Roy Paints Pvt Ltd",
+"orderPlaced": "2026-07-23",
+"delivered": null,
+"status": "Delivered",
+"deliveryDate": "2026-07-23",
+"invoice": "G-11956",
+"billed": null
+},
+{
+"sno": 22,
+"indent": "IN/26/07/23/05",
+"created": "2026-07-23",
+"site": "CDA Okhla",
+"item": "Duco Surfacer",
+"qty": 16.0,
+"units": "Ltr",
+"rate": null,
+"amount": null,
+"vendor": "Roy Paints Pvt Ltd",
+"orderPlaced": "2026-07-23",
+"delivered": null,
+"status": "Delivered",
+"deliveryDate": "2026-07-23",
+"invoice": "G-11956",
+"billed": null
+},
+{
+"sno": 23,
+"indent": "IN/26/07/23/05",
+"created": "2026-07-23",
+"site": "CDA Okhla",
+"item": "Thinner",
+"qty": 40.0,
+"units": "Ltr",
+"rate": null,
+"amount": null,
+"vendor": "Roy Paints Pvt Ltd",
+"orderPlaced": "2026-07-23",
+"delivered": null,
+"status": "Delivered",
+"deliveryDate": "2026-07-23",
+"invoice": "G-11956",
+"billed": null
+},
+{
+"sno": 24,
+"indent": "FI/26/07/23/01",
+"created": "2026-07-23",
+"site": "Factory",
+"item": "SS Lags Make OSR 4\"",
+"qty": 6.0,
+"units": "Pcs",
+"rate": 78.0,
+"amount": 468.0,
+"vendor": "Sri Sai Enterprises",
+"orderPlaced": "2026-07-23",
+"delivered": 6.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-21",
+"invoice": "7024.0",
+"billed": 468.0
+},
+{
+"sno": 25,
+"indent": "FI/26/07/23/01",
+"created": "2026-07-23",
+"site": "Factory",
+"item": "Merino Laminate Shade No.10544 Canadian Walnut 1mm",
+"qty": 33.0,
+"units": "Nos",
+"rate": 1250.0,
+"amount": 41250.0,
+"vendor": "Marut Timber Traders",
+"orderPlaced": "2026-07-23",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 26,
+"indent": "FI/26/07/23/01",
+"created": "2026-07-23",
+"site": "BLK Hospital",
+"item": "Merino Laminate Shade No.10544 Canadian Walnut 0.6mm",
+"qty": 6.0,
+"units": "Nos",
+"rate": 852.27,
+"amount": 5113.62,
+"vendor": "Merino Industries Ltd",
+"orderPlaced": "2026-07-23",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 27,
+"indent": "IN/26/07/2306",
+"created": "2026-07-23",
+"site": "BLK Hospital",
+"item": "Cement PPC Make Ultratech",
+"qty": 5.0,
+"units": "Bags",
+"rate": 400.0,
+"amount": 2000.0,
+"vendor": "KAPOOR BUILDING MATERIAL",
+"orderPlaced": "2026-07-23",
+"delivered": 5.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "",
+"billed": null
+},
+{
+"sno": 28,
+"indent": "IN/26/07/23/07",
+"created": "2026-07-23",
+"site": "PHP Office",
+"item": "Epoxy Grout Shade No.109 Burgundy (I)",
+"qty": 5.0,
+"units": "Kg",
+"rate": 500.0,
+"amount": 2500.0,
+"vendor": "Atma Ram & Sons",
+"orderPlaced": "2026-07-23",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 29,
+"indent": "IN/26/07/23/07",
+"created": "2026-07-23",
+"site": "PHP Office",
+"item": "Tile Specer",
+"qty": 1.0,
+"units": "Pkt",
+"rate": 100.0,
+"amount": 100.0,
+"vendor": "Atma Ram & Sons",
+"orderPlaced": "2026-07-23",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 30,
+"indent": "IN/26/07/23/01",
+"created": "2026-07-24",
+"site": "BLK Hospital",
+"item": "Door Closer TS68 Make Dorma",
+"qty": 4.0,
+"units": "Nos",
+"rate": null,
+"amount": 0.0,
+"vendor": "Fair Deal Enterprises",
+"orderPlaced": "2026-07-24",
+"delivered": 4.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "FD/26-27/0789",
+"billed": 10745.84
+},
+{
+"sno": 31,
+"indent": "IN/26/07/23/02",
+"created": "2026-07-24",
+"site": "BLK Hospital",
+"item": "Gypsum Screw 1\u00bd\"",
+"qty": 3.0,
+"units": "Box",
+"rate": null,
+"amount": null,
+"vendor": "Fair Deal Enterprises",
+"orderPlaced": "2026-07-24",
+"delivered": null,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "FD/26-27/0789",
+"billed": 585.0
+},
+{
+"sno": 32,
+"indent": "IN/26/07/23/02",
+"created": "2026-07-24",
+"site": "BLK Hospital",
+"item": "Gypsum Screw 2\"",
+"qty": 2.0,
+"units": "Box",
+"rate": null,
+"amount": null,
+"vendor": "Fair Deal Enterprises",
+"orderPlaced": "2026-07-24",
+"delivered": null,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "FD/26-27/0789",
+"billed": 411.2
+},
+{
+"sno": 33,
+"indent": "IN/26/07/23/02",
+"created": "2026-07-24",
+"site": "BLK Hospital",
+"item": "Gypsum Screw 2\u00bd\"",
+"qty": 1.0,
+"units": "Box",
+"rate": null,
+"amount": null,
+"vendor": "Fair Deal Enterprises",
+"orderPlaced": "2026-07-24",
+"delivered": null,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "FD/26-27/0789",
+"billed": 242.0
+},
+{
+"sno": 34,
+"indent": "IN/26/07/23/02",
+"created": "2026-07-24",
+"site": "BLK Hospital",
+"item": "Gypsum Screw 1\"",
+"qty": 2.0,
+"units": "Box",
+"rate": null,
+"amount": null,
+"vendor": "Fair Deal Enterprises",
+"orderPlaced": "2026-07-24",
+"delivered": null,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "FD/26-27/0789",
+"billed": 546.0
+},
+{
+"sno": 35,
+"indent": "IN/26/07/23/04",
+"created": "2026-07-24",
+"site": "BLK Hospital",
+"item": "Heatx 5LTR",
+"qty": 2.0,
+"units": "BUCKET",
+"rate": 2120.0,
+"amount": 4240.0,
+"vendor": "Fair Deal Enterprises",
+"orderPlaced": "2026-07-24",
+"delivered": 2.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "FD/26-27/0789",
+"billed": 4364.41
+},
+{
+"sno": 36,
+"indent": "IN/26/07/24/02",
+"created": "2026-07-24",
+"site": "CDA Office",
+"item": "MDF 8'X4'X5.5mm",
+"qty": 12.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "Inter Module Systems",
+"orderPlaced": "2026-07-25",
+"delivered": 12.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-26",
+"invoice": "",
+"billed": null
+},
+{
+"sno": 37,
+"indent": "IN/26/07/24/02",
+"created": "2026-07-24",
+"site": "CDA Office",
+"item": "Com Ply 8'X4'X17mm",
+"qty": 2.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "Inter Module Systems",
+"orderPlaced": "2026-07-25",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 38,
+"indent": "IN/26/07/24/02",
+"created": "2026-07-24",
+"site": "CDA Office",
+"item": "Flexi Ply 8'X4'X6mm",
+"qty": 6.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "Nirman Traders",
+"orderPlaced": "2026-07-24",
+"delivered": 6.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-25",
+"invoice": "KN/4031/2026-27",
+"billed": 8843.04
+},
+{
+"sno": 39,
+"indent": "IN/26/07/24/02",
+"created": "2026-07-24",
+"site": "CDA Office",
+"item": "Fevicol SH 50Kg",
+"qty": 1.0,
+"units": "BUCKET",
+"rate": null,
+"amount": null,
+"vendor": "Nirman Traders",
+"orderPlaced": "2026-07-24",
+"delivered": 1.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-25",
+"invoice": "KN/4031/2026-27",
+"billed": 9513.0
+},
+{
+"sno": 40,
+"indent": "IN/26/07/24/02",
+"created": "2026-07-24",
+"site": "CDA Office",
+"item": "Mica Cutter",
+"qty": 2.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "Nirman Traders",
+"orderPlaced": "2026-07-24",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 41,
+"indent": "IN/26/07/24/02",
+"created": "2026-07-24",
+"site": "CDA Office",
+"item": "Masking Tape 1\"",
+"qty": 24.0,
+"units": "Pcs",
+"rate": null,
+"amount": null,
+"vendor": "Verma Hardware Store",
+"orderPlaced": "2026-07-24",
+"delivered": 24.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "TI/26/27/1641",
+"billed": 480.0
+},
+{
+"sno": 42,
+"indent": "IN/26/07/24/02",
+"created": "2026-07-24",
+"site": "CDA Office",
+"item": "Heatx 5LTR",
+"qty": 1.0,
+"units": "BUCKET",
+"rate": null,
+"amount": null,
+"vendor": "Verma Hardware Store",
+"orderPlaced": "2026-07-24",
+"delivered": 1.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-24",
+"invoice": "TI/26/27/1641",
+"billed": 2150.0
+},
+{
+"sno": 43,
+"indent": "FI/26/07/22/03",
+"created": "2026-07-22",
+"site": "CDA Office",
+"item": "Counter Size 3445LX800DX395Hmm",
+"qty": 1.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "Inter Module Systems",
+"orderPlaced": "2026-07-24",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 44,
+"indent": "FI/26/07/23/03",
+"created": "2026-07-23",
+"site": "BLK Hospital",
+"item": "Steam Beach Door Frame 100X60X2200mm",
+"qty": 5.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "BSM Enterprises",
+"orderPlaced": "2026-07-25",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 45,
+"indent": "FI/26/07/23/03",
+"created": "2026-07-23",
+"site": "BLK Hospital",
+"item": "Steam Beach Door Frame 150X65X2200mm",
+"qty": 2.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "BSM Enterprises",
+"orderPlaced": "2026-07-25",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 46,
+"indent": "FI/26/07/23/03",
+"created": "2026-07-23",
+"site": "BLK Hospital",
+"item": "Steam Beach Margin 40X10X2200mm",
+"qty": 30.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "BSM Enterprises",
+"orderPlaced": "2026-07-25",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 47,
+"indent": "FI/26/07/23/03",
+"created": "2026-07-23",
+"site": "BLK Hospital",
+"item": "Steam Beach Margin 40X6X2200mm",
+"qty": 30.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "BSM Enterprises",
+"orderPlaced": "2026-07-25",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 48,
+"indent": "FI26/07/21/03",
+"created": "2026-07-21",
+"site": "PHP Office",
+"item": "Flush Door With Laminate 660X2100X35mm -5039",
+"qty": 1.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "Inter Module Systems",
+"orderPlaced": "2026-07-24",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 49,
+"indent": "FI26/07/21/03",
+"created": "2026-07-21",
+"site": "PHP Office",
+"item": "Greenlam Laminte Shade No.5039 1mm",
+"qty": 2.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "Inter Module Systems",
+"orderPlaced": "2026-07-24",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 50,
+"indent": "FI26/07/21/03",
+"created": "2026-07-21",
+"site": "PHP Office",
+"item": "Workstation 2400X600 =1Nos, 750X600mm =1Nos",
+"qty": 2.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "Inter Module Systems",
+"orderPlaced": "2026-07-24",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 51,
+"indent": "FI26/07/23/04",
+"created": "2026-07-24",
+"site": "PHP Office",
+"item": "Full Height Storage 960X400X900 Laminate -5039",
+"qty": 1.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "Inter Module Systems",
+"orderPlaced": "2026-07-24",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 52,
+"indent": "FI26/07/24/03",
+"created": "2026-07-24",
+"site": "PHP Office",
+"item": "Marandi Wood Door Frame 2200X60X100mm",
+"qty": 2.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "Inter Module Systems",
+"orderPlaced": "2026-07-24",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 53,
+"indent": "FI26/07/24/03",
+"created": "2026-07-24",
+"site": "PHP Office",
+"item": "Marandi Wood Door Frame 750X60X100mm",
+"qty": 1.0,
+"units": "Nos",
+"rate": null,
+"amount": null,
+"vendor": "Inter Module Systems",
+"orderPlaced": "2026-07-24",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 54,
+"indent": "IN/26/07/25/01",
+"created": "2026-07-25",
+"site": "PHP Office",
+"item": "Wire 2.5mm Yellow Make Finolex -90MTR",
+"qty": 1.0,
+"units": "Coil",
+"rate": 3571.2,
+"amount": 3571.2,
+"vendor": "Intersons",
+"orderPlaced": "2026-07-25",
+"delivered": 1.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-25",
+"invoice": "102811/FY26-27",
+"billed": 3571.2
+},
+{
+"sno": 55,
+"indent": "IN/26/07/25/01",
+"created": "2026-07-25",
+"site": "PHP Office",
+"item": "Wire 1.5mm Red Make Finolex - 90MTR",
+"qty": 1.0,
+"units": "Coil",
+"rate": 2236.8,
+"amount": 2236.8,
+"vendor": "Intersons",
+"orderPlaced": "2026-07-25",
+"delivered": 1.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-25",
+"invoice": "102811/FY26-27",
+"billed": 2236.8
+},
+{
+"sno": 56,
+"indent": "IN/26/07/25/01",
+"created": "2026-07-25",
+"site": "PHP Office",
+"item": "Wire 1mm Blue Make Finolex -90MTR",
+"qty": 1.0,
+"units": "Coil",
+"rate": 1513.6,
+"amount": 1513.6,
+"vendor": "Intersons",
+"orderPlaced": "2026-07-25",
+"delivered": 1.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-25",
+"invoice": "102811/FY26-27",
+"billed": 1513.6
+},
+{
+"sno": 57,
+"indent": "IN/26/07/25/01",
+"created": "2026-07-25",
+"site": "PHP Office",
+"item": "Wire .75mm Green Make Finolex 90MTR",
+"qty": 1.0,
+"units": "Coil",
+"rate": 1190.4,
+"amount": 1190.4,
+"vendor": "Intersons",
+"orderPlaced": "2026-07-25",
+"delivered": 1.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-25",
+"invoice": "102811/FY26-27",
+"billed": 1190.4
+},
+{
+"sno": 58,
+"indent": "IN/26/07/25/01",
+"created": "2026-07-25",
+"site": "PHP Office",
+"item": "Steel Wire",
+"qty": 1.0,
+"units": "Bundle",
+"rate": 95.0,
+"amount": 95.0,
+"vendor": "Intersons",
+"orderPlaced": "2026-07-25",
+"delivered": 1.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-25",
+"invoice": "102811/FY26-27",
+"billed": 95.0
+},
+{
+"sno": 59,
+"indent": "IN/26/07/25/01",
+"created": "2026-07-25",
+"site": "PHP Office",
+"item": "Pvc Conduit Flexible 20mm (25M)",
+"qty": 1.0,
+"units": "Bundle",
+"rate": 165.0,
+"amount": 165.0,
+"vendor": "Intersons",
+"orderPlaced": "2026-07-25",
+"delivered": 1.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-25",
+"invoice": "102811/FY26-27",
+"billed": 165.0
+},
+{
+"sno": 60,
+"indent": "IN/26/07/25/03",
+"created": "2026-07-25",
+"site": "CDA Office",
+"item": "Rockwool RB Slabs 48/50 (7Sqmtr X2)",
+"qty": 14.0,
+"units": "Sqmtr",
+"rate": 145.0,
+"amount": 2030.0,
+"vendor": "Fiberfill Sales Corporation",
+"orderPlaced": "2026-07-25",
+"delivered": 14.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-25",
+"invoice": "TI/26-27/445",
+"billed": 2030.0
+},
+{
+"sno": 61,
+"indent": "FI/26/07/25/01",
+"created": "2026-07-25",
+"site": "Factory",
+"item": "Pvc Tape 14538 45X2mm",
+"qty": 100.0,
+"units": "Mtr",
+"rate": 48.7,
+"amount": 4870.0,
+"vendor": "JP Sales",
+"orderPlaced": "2026-07-25",
+"delivered": 100.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-27",
+"invoice": "0365",
+"billed": 4870.0
+},
+{
+"sno": 62,
+"indent": "FI/26/07/25/01",
+"created": "2026-07-25",
+"site": "Factory",
+"item": "Pvc Tape 10016 22X2mm",
+"qty": 200.0,
+"units": "Mtr",
+"rate": 22.75,
+"amount": 4550.0,
+"vendor": "JP Sales",
+"orderPlaced": "2026-07-25",
+"delivered": 200.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-27",
+"invoice": "0365",
+"billed": 4550.0
+},
+{
+"sno": 63,
+"indent": "FI/26/07/25/01",
+"created": "2026-07-25",
+"site": "Factory",
+"item": "Pvc Tape 10544 45X2mm",
+"qty": 50.0,
+"units": "Mtr",
+"rate": 48.7,
+"amount": 2435.0,
+"vendor": "JP Sales",
+"orderPlaced": "2026-07-25",
+"delivered": 50.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-27",
+"invoice": "0365",
+"billed": 2435.0
+},
+{
+"sno": 64,
+"indent": "IN/26/07/26/0",
+"created": "2026-07-26",
+"site": "BLK Hospital",
+"item": "Satin Paint Premium Emulsion L-133-20Ltr",
+"qty": 1.0,
+"units": "BUCKET",
+"rate": 5885.6,
+"amount": 5885.6,
+"vendor": "Roy Paints Pvt Ltd",
+"orderPlaced": "2026-07-26",
+"delivered": 1.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-27",
+"invoice": "G-12314",
+"billed": 6945.0
+},
+{
+"sno": 65,
+"indent": "IN/26/07/26/0",
+"created": "2026-07-26",
+"site": "BLK Hospital",
+"item": "Premium Emulsion White Paints 20Ltr",
+"qty": 2.0,
+"units": "BUCKET",
+"rate": 5313.56,
+"amount": 10627.12,
+"vendor": "Roy Paints Pvt Ltd",
+"orderPlaced": "2026-07-26",
+"delivered": 2.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-27",
+"invoice": "G-12314",
+"billed": 12540.0
+},
+{
+"sno": 66,
+"indent": "IN/26/07/26/0",
+"created": "2026-07-26",
+"site": "BLK Hospital",
+"item": "Tarpin Oil",
+"qty": 10.0,
+"units": "Ltr",
+"rate": 135.594,
+"amount": 1355.94,
+"vendor": "Roy Paints Pvt Ltd",
+"orderPlaced": "2026-07-26",
+"delivered": 10.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-27",
+"invoice": "G-12314",
+"billed": 1600.0
+},
+{
+"sno": 67,
+"indent": "IN/26/07/26/0",
+"created": "2026-07-26",
+"site": "BLK Hospital",
+"item": "Thinner",
+"qty": 5.0,
+"units": "Ltr",
+"rate": 143.2,
+"amount": 716.0,
+"vendor": "Roy Paints Pvt Ltd",
+"orderPlaced": "2026-07-26",
+"delivered": 5.0,
+"status": "Delivered",
+"deliveryDate": "2026-07-27",
+"invoice": "G-12314",
+"billed": 845.0
+},
+{
+"sno": 68,
+"indent": "IN/26/0726/01",
+"created": "2026-07-26",
+"site": "CDA Office",
+"item": "Cement PPC Make Ultratech",
+"qty": 5.0,
+"units": "Bags",
+"rate": 380.0,
+"amount": 1900.0,
+"vendor": "SK Mavi Enterprises",
+"orderPlaced": "2026-07-26",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 69,
+"indent": "IN/26/07/28/01",
+"created": "2028-07-26",
+"site": "PHP Office",
+"item": "Fevicol SH 1Kg",
+"qty": 1.0,
+"units": "BUCKET",
+"rate": 280.0,
+"amount": 280.0,
+"vendor": "Cash Purchase",
+"orderPlaced": "2028-07-26",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 70,
+"indent": "FI/26/07/22/02",
+"created": "2023-07-26",
+"site": "BLK Hospital",
+"item": "Merino Laminate Shade No.10544 Canadian Walnut 1mm",
+"qty": 12.0,
+"units": "Nos",
+"rate": 1250.0,
+"amount": 15000.0,
+"vendor": "Marut Timber Traders",
+"orderPlaced": "2023-07-26",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 71,
+"indent": "FI/26/07/28/01",
+"created": "2028-07-26",
+"site": "Factory",
+"item": "Greenlam Laminte Shade No.5039 0.6mm Flex",
+"qty": 10.0,
+"units": "Nos",
+"rate": 993.0,
+"amount": 9930.0,
+"vendor": "Nirman Traders",
+"orderPlaced": "2028-07-26",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+},
+{
+"sno": 72,
+"indent": "FI/26/07/28/02",
+"created": "2028-07-26",
+"site": "Factory",
+"item": "Solid Surface 12mm C White Make -Granex",
+"qty": 2.0,
+"units": "Nos",
+"rate": 17700.0,
+"amount": 35400.0,
+"vendor": "Salasar Carpets Pvt Ltr",
+"orderPlaced": "2028-07-26",
+"delivered": null,
+"status": "Pending",
+"deliveryDate": null,
+"invoice": "",
+"billed": null
+}
+];
+
+let RAW=[], TOTAL=0;
+
+/* ---- CSV parser (handles quotes, embedded commas & newlines) ---- */
+function parseCSV(text){
+  const rows=[];let i=0,f='',row=[],q=false;
+  while(i<text.length){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i+=2;continue;}q=false;i++;continue;}f+=c;i++;continue;}
+    if(c==='"'){q=true;i++;continue;}
+    if(c===','){row.push(f);f='';i++;continue;}
+    if(c==='\r'){i++;continue;}
+    if(c==='\n'){row.push(f);rows.push(row);row=[];f='';i++;continue;}
+    f+=c;i++;
+  }
+  if(f.length||row.length){row.push(f);rows.push(row);}
+  return rows;
+}
+const pad2=n=>(''+n).padStart(2,'0');
+function normDate(v){
+  if(v==null)return null;v=(''+v).trim();if(!v)return null;
+  let m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+  m=v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  if(m){let a=+m[1],b=+m[2],y=m[3];y=y.length===2?('20'+y):y;let day,mon;
+    if(a>12){day=a;mon=b;}else if(b>12){mon=a;day=b;}else{day=a;mon=b;} /* default D/M/Y */
+    if(mon<1||mon>12||day<1||day>31)return null;return `${y}-${pad2(mon)}-${pad2(day)}`;}
+  return null;
+}
+function num(v){if(v==null)return null;const s=(''+v).replace(/[₹,\s]/g,'');if(s==='')return null;const n=parseFloat(s);return isNaN(n)?null:n;}
+function txt(v){return v==null?'':(''+v).trim();}
+
+/* ---- map a header row to column indexes (robust to the banner row) ---- */
+function mapCols(rows){
+  let hi=-1;
+  for(let r=0;r<Math.min(rows.length,6);r++){const line=rows[r].map(x=>(x||'').toLowerCase());
+    if(line.some(c=>c.includes('indent')&&c.includes('number'))&&line.some(c=>c.includes('site'))){hi=r;break;}}
+  const has=(s,...k)=>k.every(x=>s.includes(x));
+  const find=(pred,fallbackIdx)=>{if(hi>=0){const h=rows[hi].map(x=>(x||'').toLowerCase().trim());for(let i=0;i<h.length;i++)if(pred(h[i]))return i;}return fallbackIdx;};
+  const idx={
+    indent:find(s=>s.startsWith('indent number')||(has(s,'indent','number')&&!has(s,'items')),1),
+    created:find(s=>has(s,'creation')||(has(s,'creat','date')),2),
+    site:find(s=>s==='site',3),
+    item:find(s=>has(s,'item','name')||s.startsWith('item'),4),
+    qty:find(s=>has(s,'number','items','indent')||has(s,'number of items in indent'),5),
+    units:find(s=>s==='units'||s==='unit',6),
+    rate:find(s=>s==='rate',7),
+    amount:find(s=>s==='amount',8),
+    vendor:find(s=>s.includes('vendor'),9),
+    orderPlaced:find(s=>has(s,'order','placed'),10),
+    delivered:find(s=>has(s,'items','delivered')||has(s,'number','delivered'),11),
+    status:find(s=>has(s,'delivery','status')||s==='status',12),
+    deliveryDate:find(s=>has(s,'delivery','date'),13),
+    invoice:find(s=>s.includes('invoice'),14),
+    billed:find(s=>s.includes('billed'),15),
+  };
+  return {idx,dataStart:hi>=0?hi+1:2};
+}
+function csvToRecords(text){
+  const rows=parseCSV(text).filter(r=>r.some(c=>(c||'').trim()!==''));
+  const {idx,dataStart}=mapCols(rows);
+  const out=[];
+  for(let r=dataStart;r<rows.length;r++){
+    const row=rows[r];const g=k=>idx[k]>=0?row[idx[k]]:'';
+    const indent=txt(g('indent'));const site=txt(g('site'));const item=txt(g('item'));
+    if(!indent&&!item&&!site)continue; /* skip blanks */
+    let st=txt(g('status'));st=st||'Pending';
+    out.push({
+      indent:indent||null, created:normDate(g('created')),
+      site:site?(site.toLowerCase()==='factory'?'Factory':site):'Unknown',
+      item, qty:num(g('qty')), units:txt(g('units')),
+      rate:num(g('rate')), amount:num(g('amount')),
+      vendor:txt(g('vendor'))||'Unknown',
+      orderPlaced:normDate(g('orderPlaced')), delivered:num(g('delivered')),
+      status:st, deliveryDate:normDate(g('deliveryDate')),
+      invoice:txt(g('invoice')), billed:num(g('billed')),
+    });
+  }
+  return out;
+}
+
+const fmtINR = n => '₹'+Math.round(n).toLocaleString('en-IN');
+const fmtK = n => n>=1e5 ? '₹'+(n/1e5).toFixed(1)+'L' : '₹'+Math.round(n/1000)+'k';
+const spendOf = r => (r.amount!=null?r.amount:(r.billed!=null?r.billed:0));
+const PAL=['#6366f1','#8b5cf6','#06b6d4','#10b981','#f59e0b','#ef4444','#3b82f6','#ec4899','#14b8a6','#f97316'];
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+const unitKey = u => (u||'').trim().toLowerCase();
+const titleCase = s => s ? s.charAt(0).toUpperCase()+s.slice(1) : s;
+
+/* ================= THEME ================= */
+const themeBtn=document.getElementById('themeBtn');
+const sunIco='<path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2m0 14v2M5 12H3m18 0h-2M6.3 6.3L4.9 4.9m14.2 0l-1.4 1.4M6.3 17.7l-1.4 1.4m14.2 0l-1.4-1.4"/><circle cx="12" cy="12" r="4"/>';
+const moonIco='<path stroke-linecap="round" stroke-linejoin="round" d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/>';
+themeBtn.onclick=()=>{
+  const cur=document.documentElement.getAttribute('data-theme');
+  const nxt=cur==='light'?'dark':'light';
+  document.documentElement.setAttribute('data-theme',nxt);
+  document.getElementById('themeIco').innerHTML=nxt==='dark'?sunIco:moonIco;
+  try{localStorage.setItem('piq-theme',nxt);}catch(e){}
+  rebuildThemeSensitive();
+};
+try{const t=localStorage.getItem('piq-theme');if(t){document.documentElement.setAttribute('data-theme',t);document.getElementById('themeIco').innerHTML=t==='dark'?sunIco:moonIco;}}catch(e){}
+
+/* ================= SIDEBAR + NAV ================= */
+const sidebar=document.getElementById('sidebar'), backdrop=document.getElementById('backdrop');
+const isMobile=()=>window.innerWidth<=820;
+document.getElementById('hamb').onclick=()=>{
+  if(isMobile()){sidebar.classList.toggle('mobile-open');backdrop.classList.toggle('show');}
+  else sidebar.classList.toggle('collapsed');
+};
+backdrop.onclick=()=>{sidebar.classList.remove('mobile-open');backdrop.classList.remove('show');};
+const titles={overview:['Overview','Procurement command center · Jul 2026'],indents:['Indents','All raised line items & fulfillment'],
+  sites:['Sites','Spend & delivery by project site'],vendors:['Vendors','Supplier value & performance'],
+  planner:['Planner','Tasks & procurement schedule'],reports:['Reports','Billing & reconciliation analytics']};
+let activeView='overview';
+document.querySelectorAll('.nav-item').forEach(n=>n.onclick=()=>{
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  n.classList.add('active');
+  const v=n.dataset.view; activeView=v;
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.getElementById('pageTitle').childNodes[0].nodeValue=titles[v][0];
+  document.getElementById('pageSub').textContent=titles[v][1];
+  buildViewCharts(v);
+  if(isMobile()){sidebar.classList.remove('mobile-open');backdrop.classList.remove('show');}
+  window.scrollTo({top:0,behavior:'smooth'});
+});
+
+/* notifications */
+const notifBtn=document.getElementById('notifBtn'),notifDD=document.getElementById('notifDD');
+notifBtn.onclick=e=>{e.stopPropagation();notifDD.classList.toggle('open');};
+document.addEventListener('click',()=>notifDD.classList.remove('open'));
+notifDD.onclick=e=>e.stopPropagation();
+
+/* toast */
+function toast(msg){const t=document.getElementById('toast');document.getElementById('toastMsg').textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600);}
+document.getElementById('fab').onclick=()=>toast('New indent form would open here');
+
+/* ================= FILTER STATE ================= */
+const F={site:'',vendor:'',status:'',itype:'',indent:'',unit:'',invoice:'',from:'',to:'',q:''};
+function passes(r){
+  if(F.site && r.site!==F.site)return false;
+  if(F.vendor && r.vendor!==F.vendor)return false;
+  if(F.status && r.status!==F.status)return false;
+  if(F.itype && r.itype!==F.itype)return false;
+  if(F.indent && r.indent!==F.indent)return false;
+  if(F.unit && unitKey(r.units)!==F.unit)return false;
+  if(F.invoice && (''+(r.invoice||''))!==F.invoice)return false;
+  if(F.from && (!r.created || r.created<F.from))return false;
+  if(F.to && (!r.created || r.created>F.to))return false;
+  if(F.q){const q=F.q.toLowerCase();if(!((r.item||'').toLowerCase().includes(q)||(r.vendor||'').toLowerCase().includes(q)||(r.indent||'').toLowerCase().includes(q)))return false;}
+  return true;
+}
+const getFD=()=>RAW.filter(passes);
+const anyFilter=()=>Object.values(F).some(v=>v!=='');
+const uniq=arr=>[...new Set(arr)];
+function opts(id,vals,firstLabel,valfn,txtfn){
+  const sel=document.getElementById(id);const cur=sel.value;
+  sel.innerHTML=`<option value="">${firstLabel}</option>`+vals.map(v=>`<option value="${(valfn?valfn(v):v)}">${(txtfn?txtfn(v):v)}</option>`).join('');
+  sel.value=cur;
+}
+function populateFilters(){
+  opts('fSite',uniq(RAW.map(r=>r.site)).sort(),'All Sites');
+  opts('fVendor',uniq(RAW.map(r=>r.vendor)).sort(),'All Vendors');
+  opts('fType',uniq(RAW.map(r=>r.itype)).sort(),'All Types');
+  opts('fIndent',uniq(RAW.map(r=>r.indent).filter(Boolean)).sort(),'All Indents');
+  const unitMap={};RAW.forEach(r=>{const k=unitKey(r.units);if(k)unitMap[k]=unitMap[k]||titleCase(k);});
+  opts('fUnit',Object.keys(unitMap).sort(),'All Units',k=>k,k=>unitMap[k]);
+  opts('fInvoice',uniq(RAW.map(r=>''+(r.invoice||'')).filter(x=>x&&x.length>2)).sort(),'All Invoices');
+  document.getElementById('fTotal').textContent=TOTAL;
+}
+
+/* wire controls */
+const bind={fSite:'site',fVendor:'vendor',fStatus:'status',fType:'itype',fIndent:'indent',fUnit:'unit',fInvoice:'invoice'};
+Object.entries(bind).forEach(([id,key])=>document.getElementById(id).onchange=e=>{F[key]=e.target.value;page=1;refreshAll();});
+document.getElementById('fFrom').onchange=e=>{F.from=e.target.value;page=1;refreshAll();};
+document.getElementById('fTo').onchange=e=>{F.to=e.target.value;page=1;refreshAll();};
+document.getElementById('fItem').oninput=e=>{F.q=e.target.value;page=1;refreshAll();};
+document.getElementById('globalSearch').oninput=e=>{F.q=e.target.value;page=1;refreshAll();};
+document.getElementById('fReset').onclick=()=>{Object.keys(F).forEach(k=>F[k]='');page=1;refreshAll();toast('Filters cleared');};
+function toggleFilter(key,val){F[key]=(F[key]===val?'':val);page=1;refreshAll();}
+function toggleDate(date){if(F.from===date&&F.to===date){F.from='';F.to='';}else{F.from=date;F.to=date;}page=1;refreshAll();}
+function syncControls(){
+  Object.entries(bind).forEach(([id,key])=>{document.getElementById(id).value=F[key];});
+  document.getElementById('fFrom').value=F.from;document.getElementById('fTo').value=F.to;
+  document.getElementById('fItem').value=F.q;document.getElementById('globalSearch').value=F.q;
+}
+
+/* ================= AGGREGATION SNAPSHOT ================= */
+function snapshot(){
+  const FD=getFD();
+  const totalSpend=FD.reduce((s,r)=>s+spendOf(r),0);
+  const totalBilled=FD.reduce((s,r)=>s+(r.billed||0),0);
+  const delivered=FD.filter(r=>r.status==='Delivered').length;
+  const pending=FD.length-delivered;
+  const indents=new Set(FD.map(r=>r.indent)).size;
+  const g=(key,val)=>{const m={};FD.forEach(r=>{const k=r[key]||'—';m[k]=(m[k]||0)+val(r);});return m;};
+  const siteSpend=g('site',spendOf), vendorSpend=g('vendor',spendOf);
+  const daySpend={},dayBilled={};
+  FD.forEach(r=>{if(r.created){daySpend[r.created]=(daySpend[r.created]||0)+spendOf(r);dayBilled[r.created]=(dayBilled[r.created]||0)+(r.billed||0);}});
+  const days=Object.keys(daySpend).sort();
+  const billBySite={};FD.forEach(r=>{billBySite[r.site]=(billBySite[r.site]||0)+(r.billed||0);});
+  const invCount=new Set(FD.map(r=>''+(r.invoice||'')).filter(x=>x&&x.length>2)).size;
+  return {FD,totalSpend,totalBilled,delivered,pending,indents,siteSpend,vendorSpend,daySpend,dayBilled,days,billBySite,invCount};
+}
+function fmtDay(d){const p=d.split('-');return p[2]+'/'+p[1];}
+
+/* ================= KPIs ================= */
+const kpiDefs=[
+  {label:'Total Procurement Value',bg:'linear-gradient(135deg,#6366f1,#8b5cf6)',money:1,ico:'M12 8c-1.7 0-3 .9-3 2s1.3 2 3 2 3 .9 3 2-1.3 2-3 2m0-8V6m0 12v-2m0-6c1.7 0 3 .9 3 2M9 10c0-1.1 1.3-2 3-2',
+    get:S=>S.totalSpend, trend:S=>S.indents+' active indents', dir:'up'},
+  {label:'Total Billed',bg:'linear-gradient(135deg,#06b6d4,#3b82f6)',money:1,ico:'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h6l6 6v11a2 2 0 01-2 2z',
+    get:S=>S.totalBilled, trend:S=>(S.totalSpend?Math.round(S.totalBilled/S.totalSpend*100):0)+'% of value', dir:'neu'},
+  {label:'Active Indents',bg:'linear-gradient(135deg,#8b5cf6,#ec4899)',money:0,ico:'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2',
+    get:S=>S.indents, trend:S=>S.FD.length+' line items', dir:'neu'},
+  {label:'Delivery Rate',bg:'linear-gradient(135deg,#10b981,#14b8a6)',money:0,suf:'%',ico:'M5 13l4 4L19 7',
+    get:S=>S.FD.length?Math.round(S.delivered/S.FD.length*100):0, trend:S=>S.pending+' pending', dir:S=>S.pending>0?'down':'up'},
+];
+function initKpis(){
+  document.getElementById('kpiGrid').innerHTML=kpiDefs.map((k,i)=>`
+    <div class="card kpi reveal" style="transition-delay:${i*0.07}s">
+      <div class="kpi-top">
+        <div><div class="kpi-label">${k.label}</div>
+          <div class="kpi-val" style="margin-top:10px"><span class="pre">${k.money?'₹':''}</span><span class="count" id="kpi${i}">0</span></div>
+        </div>
+        <div class="kpi-ico" style="background:${k.bg}"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${k.ico}"/></svg></div>
+      </div>
+      <div><span class="kpi-trend" id="ktr${i}"></span></div>
+    </div>`).join('');
+}
+function updateKpis(S,animate){
+  kpiDefs.forEach((k,i)=>{
+    const el=document.getElementById('kpi'+i);const to=k.get(S);const suf=k.suf||'';const money=k.money;
+    if(animate){const dur=1200,st=performance.now();(function tick(now){const p=Math.min((now-st)/dur,1),e=1-Math.pow(1-p,3),cur=to*e;el.textContent=(money?Math.round(cur).toLocaleString('en-IN'):Math.round(cur))+suf;if(p<1)requestAnimationFrame(tick);})(st);}
+    else el.textContent=(money?Math.round(to).toLocaleString('en-IN'):Math.round(to))+suf;
+    const tr=document.getElementById('ktr'+i);const dir=typeof k.dir==='function'?k.dir(S):k.dir;
+    tr.className='kpi-trend '+dir;tr.textContent=(dir==='up'?'▲ ':dir==='down'?'▼ ':'● ')+k.trend(S);
+  });
+}
+
+/* ================= CHART HELPERS ================= */
+function chartBase(){Chart.defaults.font.family=css('--font');Chart.defaults.color=css('--ink3');Chart.defaults.font.weight='600';}
+const gridClr=()=>css('--grid');
+function grad(ctx,c1,c2){const g=ctx.createLinearGradient(0,0,0,300);g.addColorStop(0,c1);g.addColorStop(1,c2);return g;}
+function tt(){return{backgroundColor:css('--ink'),titleColor:css('--bg'),bodyColor:css('--bg'),padding:12,cornerRadius:10,displayColors:true,
+  callbacks:{label:c=>{const v=c.parsed.y!=null?c.parsed.y:(c.parsed.x!=null?c.parsed.x:c.parsed);return ' '+(typeof v==='number'&&v>500?fmtINR(v):v);}}};}
+let CH={},chartsBuilt={},trendMetric='amount';
+function rebuildThemeSensitive(){Object.values(CH).forEach(c=>{if(c.options.scales){for(const k in c.options.scales){if(c.options.scales[k].grid)c.options.scales[k].grid.color=gridClr();if(c.options.scales[k].ticks)c.options.scales[k].ticks.color=css('--ink3');}}try{c.update();}catch(e){}});}
+const centerPlugin={id:'centerTxt',afterDraw(chart){if(!chart.config._centerBig)return;const{ctx,chartArea:{left,right,top,bottom}}=chart;const x=(left+right)/2,y=(top+bottom)/2;
+  ctx.save();ctx.textAlign='center';ctx.fillStyle=css('--ink');ctx.font='800 30px '+css('--font');ctx.fillText(chart.config._centerBig,x,y-2);
+  ctx.fillStyle=css('--ink3');ctx.font='600 12px '+css('--font');ctx.fillText(chart.config._centerSmall,x,y+20);ctx.restore();}};
+Chart.register(centerPlugin);
+const clickHandler=fn=>(e,els)=>{if(!els.length)return;fn(els[0].index);};
+
+/* ================= OVERVIEW CHARTS ================= */
+function buildOverview(S){
+  if(chartsBuilt.overview){setTrend(S);setStatus(S);setSite(S);setVendor(S);return;}
+  chartsBuilt.overview=1;
+  const tctx=document.getElementById('trendChart').getContext('2d');
+  CH.trend=new Chart(tctx,{type:'line',data:{labels:[],datasets:[{data:[],borderColor:'#6366f1',borderWidth:3,tension:.4,fill:true,
+      backgroundColor:grad(tctx,'rgba(99,102,241,.35)','rgba(99,102,241,0)'),pointRadius:4,pointBackgroundColor:'#6366f1',pointBorderColor:'#fff',pointBorderWidth:2,pointHoverRadius:7}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:900,easing:'easeOutQuart'},onClick:clickHandler(i=>{const d=CH.trend._days[i];if(d)toggleDate(d);}),
+      plugins:{legend:{display:false},tooltip:tt()},
+      scales:{y:{beginAtZero:true,grid:{color:gridClr()},ticks:{callback:v=>fmtK(v),color:css('--ink3')}},x:{grid:{display:false},ticks:{color:css('--ink3')}}}}});
+  document.querySelectorAll('#trendChips .chip').forEach(c=>c.onclick=()=>{
+    document.querySelectorAll('#trendChips .chip').forEach(x=>x.classList.remove('active'));c.classList.add('active');
+    trendMetric=c.dataset.metric;setTrend(snapshot());});
+  CH.status=new Chart(document.getElementById('statusChart'),{type:'doughnut',
+    data:{labels:['Delivered','Pending'],datasets:[{data:[0,0],backgroundColor:['#10b981','#f59e0b'],borderWidth:0,hoverOffset:10}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'70%',animation:{animateRotate:true,duration:900},onClick:clickHandler(i=>toggleFilter('status',['Delivered','Pending'][i])),
+      plugins:{legend:{position:'bottom',labels:{padding:16,usePointStyle:true,pointStyle:'circle'}},tooltip:tt()}}});
+  CH.site=new Chart(document.getElementById('siteChart'),{type:'bar',
+    data:{labels:[],datasets:[{data:[],backgroundColor:[],borderRadius:10,maxBarThickness:46}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:900,easing:'easeOutQuart'},onClick:clickHandler(i=>toggleFilter('site',CH.site.data.labels[i])),
+      plugins:{legend:{display:false},tooltip:tt()},scales:{y:{grid:{color:gridClr()},ticks:{callback:v=>fmtK(v),color:css('--ink3')}},x:{grid:{display:false},ticks:{color:css('--ink3')}}}}});
+  const vctx=document.getElementById('vendorChart').getContext('2d');
+  CH.vendor=new Chart(vctx,{type:'bar',
+    data:{labels:[],datasets:[{data:[],backgroundColor:grad(vctx,'#8b5cf6','#6366f1'),borderRadius:8,maxBarThickness:26}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:{duration:900},onClick:clickHandler(i=>toggleFilter('vendor',CH.vendor.data.labels[i])),
+      plugins:{legend:{display:false},tooltip:tt()},scales:{x:{grid:{color:gridClr()},ticks:{callback:v=>fmtK(v),color:css('--ink3')}},y:{grid:{display:false},ticks:{color:css('--ink3')}}}}});
+  setTrend(S);setStatus(S);setSite(S);setVendor(S);
+}
+function setTrend(S){if(!CH.trend)return;CH.trend._days=S.days;CH.trend.data.labels=S.days.map(fmtDay);
+  CH.trend.data.datasets[0].data=S.days.map(d=>Math.round((trendMetric==='amount'?S.daySpend[d]:S.dayBilled[d])||0));
+  const c=trendMetric==='amount'?'#6366f1':'#06b6d4';CH.trend.data.datasets[0].borderColor=c;CH.trend.data.datasets[0].pointBackgroundColor=c;
+  CH.trend.data.datasets[0].backgroundColor=grad(CH.trend.ctx,trendMetric==='amount'?'rgba(99,102,241,.35)':'rgba(6,182,212,.35)','rgba(0,0,0,0)');CH.trend.update();}
+function setStatus(S){if(!CH.status)return;CH.status.data.datasets[0].data=[S.delivered,S.pending];
+  CH.status.config._centerBig=(S.FD.length?Math.round(S.delivered/S.FD.length*100):0)+'%';CH.status.config._centerSmall='Delivered';CH.status.update();}
+function setSite(S){if(!CH.site)return;const ss=Object.entries(S.siteSpend).sort((a,b)=>b[1]-a[1]);
+  CH.site.data.labels=ss.map(x=>x[0]);CH.site.data.datasets[0].data=ss.map(x=>Math.round(x[1]));
+  CH.site.data.datasets[0].backgroundColor=ss.map((x,i)=>F.site&&F.site!==x[0]?'rgba(148,163,184,.35)':PAL[i%PAL.length]);CH.site.update();}
+function setVendor(S){if(!CH.vendor)return;const vv=Object.entries(S.vendorSpend).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  CH.vendor.data.labels=vv.map(x=>x[0]);CH.vendor.data.datasets[0].data=vv.map(x=>Math.round(x[1]));CH.vendor.update();}
+
+/* ================= SITES VIEW ================= */
+function buildSites(S){
+  if(!chartsBuilt.sites){chartsBuilt.sites=1;
+    CH.siteDonut=new Chart(document.getElementById('siteDonut'),{type:'doughnut',
+      data:{labels:[],datasets:[{data:[],backgroundColor:PAL,borderWidth:0,hoverOffset:12}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'62%',animation:{animateRotate:true,duration:900},onClick:clickHandler(i=>toggleFilter('site',CH.siteDonut.data.labels[i])),
+        plugins:{legend:{position:'right',labels:{usePointStyle:true,pointStyle:'circle',padding:12}},tooltip:tt()}}});
+  }
+  renderSites(S);
+}
+function renderSites(S){
+  const ss=Object.entries(S.siteSpend).sort((a,b)=>b[1]-a[1]);
+  if(CH.siteDonut){CH.siteDonut.data.labels=ss.map(x=>x[0]);CH.siteDonut.data.datasets[0].data=ss.map(x=>Math.round(x[1]));CH.siteDonut.update();}
+  document.getElementById('siteKpis').innerHTML=ss.slice(0,4).map((s,i)=>{const items=S.FD.filter(r=>r.site===s[0]);const del=items.filter(r=>r.status==='Delivered').length;
+    return `<div class="card kpi reveal in"><div class="kpi-top"><div><div class="kpi-label">${s[0]}</div>
+      <div class="kpi-val" style="margin-top:10px;font-size:24px">${fmtK(s[1])}</div></div>
+      <div class="kpi-ico" style="background:${PAL[i%PAL.length]}"><svg fill="none" stroke="#fff" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16"/></svg></div></div>
+      <span class="kpi-trend neu">● ${items.length} items · ${del} delivered</span></div>`;}).join('')||emptyMsg();
+  document.getElementById('siteBars').innerHTML=ss.map(s=>{const items=S.FD.filter(r=>r.site===s[0]);const del=items.filter(r=>r.status==='Delivered').length;const pct=items.length?Math.round(del/items.length*100):0;
+    return `<div class="bar-row"><div class="bl"><span>${s[0]}</span><small>${del}/${items.length} · ${pct}%</small></div><div class="track"><div class="fill" style="width:${pct}%"></div></div></div>`;}).join('')||emptyMsg();
+}
+
+/* ================= VENDORS VIEW ================= */
+function buildVendors(S){
+  if(!chartsBuilt.vendors){chartsBuilt.vendors=1;
+    CH.vendorFull=new Chart(document.getElementById('vendorFull'),{
+      data:{labels:[],datasets:[
+        {type:'bar',label:'Spend',data:[],backgroundColor:'#6366f1',borderRadius:6,yAxisID:'y',order:2},
+        {type:'line',label:'Line items',data:[],borderColor:'#f59e0b',backgroundColor:'#f59e0b',borderWidth:3,tension:.35,yAxisID:'y1',pointRadius:4,order:1}]},
+      options:{responsive:true,maintainAspectRatio:false,animation:{duration:900},onClick:clickHandler(i=>toggleFilter('vendor',CH.vendorFull.data.labels[i])),
+        plugins:{legend:{position:'top',labels:{usePointStyle:true,pointStyle:'circle',padding:16}},tooltip:tt()},
+        scales:{y:{position:'left',grid:{color:gridClr()},ticks:{callback:v=>fmtK(v),color:css('--ink3')}},
+          y1:{position:'right',grid:{display:false},ticks:{color:css('--ink3'),stepSize:2}},
+          x:{grid:{display:false},ticks:{color:css('--ink3'),maxRotation:60,minRotation:40,font:{size:9.5}}}}}});
+  }
+  renderVendors(S);
+}
+function renderVendors(S){if(!CH.vendorFull)return;const vv=Object.entries(S.vendorSpend).sort((a,b)=>b[1]-a[1]);
+  CH.vendorFull.data.labels=vv.map(x=>x[0]);
+  CH.vendorFull.data.datasets[0].data=vv.map(x=>Math.round(x[1]));
+  CH.vendorFull.data.datasets[1].data=vv.map(v=>S.FD.filter(r=>r.vendor===v[0]).length);CH.vendorFull.update();}
+
+/* ================= REPORTS VIEW ================= */
+function buildReports(S){
+  if(!chartsBuilt.reports){chartsBuilt.reports=1;
+    CH.recon=new Chart(document.getElementById('reconChart'),{type:'bar',
+      data:{labels:[],datasets:[
+        {label:'Ordered',data:[],backgroundColor:'#6366f1',borderRadius:8,maxBarThickness:34},
+        {label:'Billed',data:[],backgroundColor:'#10b981',borderRadius:8,maxBarThickness:34}]},
+      options:{responsive:true,maintainAspectRatio:false,animation:{duration:900},onClick:clickHandler(i=>toggleFilter('site',CH.recon.data.labels[i])),
+        plugins:{legend:{position:'top',labels:{usePointStyle:true,pointStyle:'circle',padding:16}},tooltip:tt()},
+        scales:{y:{grid:{color:gridClr()},ticks:{callback:v=>fmtK(v),color:css('--ink3')}},x:{grid:{display:false},ticks:{color:css('--ink3')}}}}});
+  }
+  renderReports(S);
+}
+function renderReports(S){
+  const rk=[
+    {l:'Ordered Value',v:fmtINR(S.totalSpend),t:S.FD.length+' line items',c:'#6366f1'},
+    {l:'Billed Value',v:fmtINR(S.totalBilled),t:'across '+S.invCount+' invoices',c:'#06b6d4'},
+    {l:'Awaiting Billing',v:fmtINR(Math.max(0,S.totalSpend-S.totalBilled)),t:S.pending+' items pending',c:'#f59e0b'},
+  ];
+  document.getElementById('reportKpis').innerHTML=rk.map(k=>`<div class="card kpi reveal in"><div class="kpi-label">${k.l}</div>
+    <div class="kpi-val" style="margin:10px 0;color:${k.c}">${k.v}</div><span class="kpi-trend neu">● ${k.t}</span></div>`).join('');
+  if(CH.recon){const ss=Object.entries(S.siteSpend).sort((a,b)=>b[1]-a[1]);
+    CH.recon.data.labels=ss.map(x=>x[0]);CH.recon.data.datasets[0].data=ss.map(x=>Math.round(x[1]));
+    CH.recon.data.datasets[1].data=ss.map(x=>Math.round(S.billBySite[x[0]]||0));CH.recon.update();}
+}
+
+/* ================= FEED / CALENDAR / PLANNER / TABLE ================= */
+function renderFeed(S){
+  const del=S.FD.filter(r=>r.status==='Delivered'&&r.deliveryDate).slice().sort((a,b)=>(b.deliveryDate||'').localeCompare(a.deliveryDate||'')).slice(0,6);
+  const pen=S.FD.filter(r=>r.status==='Pending').slice(0,2);
+  const html=del.map(r=>`<div class="feed-item"><div class="feed-ic" style="background:var(--ok)"><svg fill="none" stroke="#fff" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" d="M5 13l4 4L19 7"/></svg></div>
+    <p>Delivered · ${(r.item||'').slice(0,42)}<small>${r.vendor} → ${r.site} · ${r.deliveryDate} · ${r.billed!=null?fmtINR(r.billed):'—'}</small></p></div>`).join('')
+    + pen.map(r=>`<div class="feed-item"><div class="feed-ic" style="background:var(--warn)"><svg fill="none" stroke="#fff" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 8v4l3 2M12 3a9 9 0 100 18 9 9 0 000-18z"/></svg></div>
+    <p>Awaiting delivery · ${(r.item||'').slice(0,42)}<small>${r.vendor} → ${r.site} · ordered ${r.orderPlaced||'—'}</small></p></div>`).join('');
+  document.getElementById('feed').innerHTML=html||emptyMsg();
+}
+function renderCal(S){
+  const orders={},dels={};let ym='2026-07';
+  const months=S.FD.map(r=>r.created).filter(Boolean).map(d=>d.slice(0,7));
+  if(months.length){const cnt={};months.forEach(m=>cnt[m]=(cnt[m]||0)+1);ym=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0];}
+  const [yy,mm]=ym.split('-').map(Number);
+  S.FD.forEach(r=>{if(r.orderPlaced&&r.orderPlaced.startsWith(ym))orders[+r.orderPlaced.split('-')[2]]=1;
+    if(r.deliveryDate&&r.deliveryDate.startsWith(ym))dels[+r.deliveryDate.split('-')[2]]=1;});
+  const dows=['S','M','T','W','T','F','S'];const first=new Date(yy,mm-1,1).getDay();const dim=new Date(yy,mm,0).getDate();
+  const monthName=new Date(yy,mm-1,1).toLocaleString('en-US',{month:'long',year:'numeric'});
+  document.querySelectorAll('.cal-month').forEach(el=>el.textContent=monthName);
+  let h=dows.map(d=>`<div class="cal-dow">${d}</div>`).join('');
+  for(let i=0;i<first;i++)h+=`<div class="cal-day muted"></div>`;
+  for(let d=1;d<=dim;d++){const mk=(orders[d]?'<i style="background:var(--accent)"></i>':'')+(dels[d]?'<i style="background:var(--ok)"></i>':'');
+    h+=`<div class="cal-day">${d}${mk?`<span class="mk">${mk}</span>`:''}</div>`;}
+  ['calGrid','calGrid2'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=h;});
+}
+function renderPlanner(S){
+  const pend=S.FD.filter(r=>r.status==='Pending');const byV={};pend.forEach(r=>{(byV[r.vendor]=byV[r.vendor]||[]).push(r);});
+  document.getElementById('taskList').innerHTML=Object.entries(byV).slice(0,8).map(([v,items],i)=>`
+    <div class="task ${i>4?'done':''}" onclick="this.classList.toggle('done')">
+      <div class="chkbx"><svg fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" style="width:12px;height:12px"><path stroke-linecap="round" d="M5 13l4 4L19 7"/></svg></div>
+      <p>Follow up with ${v}<small>${items.length} item(s) pending · ${items[0].site}</small></p>
+      <span class="prio ${items.length>2?'hi':'md'}">${items.length>2?'HIGH':'MED'}</span>
+    </div>`).join('')||emptyMsg('No pending items — all caught up.');
+}
+function emptyMsg(m){return `<div style="text-align:center;padding:36px;color:var(--ink3);font-size:13px;font-weight:600">${m||'No records match the current filters'}</div>`;}
+
+/* table */
+let sortK='amount',sortDir=-1,page=1,perPage=8;
+function renderTable(S){
+  const data=S.FD.slice().sort((a,b)=>{let x=a[sortK],y=b[sortK];if(x==null)x=sortDir<0?-Infinity:Infinity;if(y==null)y=sortDir<0?-Infinity:Infinity;
+    if(typeof x==='string')return sortDir*x.localeCompare(y);return sortDir*(x-y);});
+  const pages=Math.max(1,Math.ceil(data.length/perPage));if(page>pages)page=pages;
+  const slice=data.slice((page-1)*perPage,page*perPage);
+  document.getElementById('tblBody').innerHTML=slice.map((r,i)=>`<tr style="animation-delay:${i*0.035}s">
+    <td><span class="tag">${r.indent||'—'}</span></td><td>${r.site}</td>
+    <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis">${r.item||'—'}</td>
+    <td>${r.qty!=null?r.qty+' '+(r.units||''):'—'}</td><td>${r.vendor}</td>
+    <td style="font-weight:700">${r.amount!=null?fmtINR(r.amount):'—'}</td>
+    <td>${r.billed!=null?fmtINR(r.billed):'—'}</td>
+    <td><span class="pill ${r.status==='Delivered'?'ok':'pend'}">${r.status}</span></td></tr>`).join('')
+    ||`<tr><td colspan="8">${emptyMsg()}</td></tr>`;
+  document.getElementById('tblCount').textContent=data.length+' records';
+  document.getElementById('pgInfo').textContent=`Showing ${data.length?((page-1)*perPage+1):0}–${Math.min(page*perPage,data.length)} of ${data.length}`;
+  let b='<button class="pg-btn" '+(page<=1?'disabled':'')+' data-p="prev">‹</button>';
+  for(let p=1;p<=pages;p++){if(pages>7&&(p>2&&p<pages-1&&Math.abs(p-page)>1)){if(p===3||p===pages-2)b+='<span style="padding:0 4px;color:var(--ink3)">…</span>';continue;}
+    b+=`<button class="pg-btn ${p===page?'active':''}" data-p="${p}">${p}</button>`;}
+  b+='<button class="pg-btn" '+(page>=pages?'disabled':'')+' data-p="next">›</button>';
+  document.getElementById('pgBtns').innerHTML=b;
+  document.querySelectorAll('#pgBtns .pg-btn').forEach(btn=>btn.onclick=()=>{const p=btn.dataset.p;if(p==='prev')page--;else if(p==='next')page++;else page=+p;refreshAll();});
+}
+document.querySelectorAll('#tbl thead th').forEach(th=>th.onclick=()=>{
+  const k=th.dataset.k;if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=(k==='amount'||k==='billed'||k==='qty')?-1:1;}
+  document.querySelectorAll('#tbl thead th').forEach(x=>x.classList.remove('sorted'));th.classList.add('sorted');
+  th.querySelector('.arw').textContent=sortDir<0?'▼':'▲';refreshAll();});
+
+/* ================= COUNTER ================= */
+function updateCounter(S){
+  const n=S.FD.length;
+  document.getElementById('fCount').innerHTML=`Showing <b>${n}</b> of ${TOTAL} line items · click any bar or segment to filter, click again to clear`;
+  document.getElementById('pendBadge').textContent=S.pending;
+  const rb=document.getElementById('fReset');if(rb)rb.classList.toggle('hot',anyFilter());
+}
+
+/* ================= LAZY VIEW BUILD ================= */
+function buildViewCharts(v){
+  const S=snapshot();
+  if(v==='overview')buildOverview(S);
+  if(v==='sites')buildSites(S);
+  if(v==='vendors')buildVendors(S);
+  if(v==='reports')buildReports(S);
+  setTimeout(()=>{Object.values(CH).forEach(c=>{try{c.resize();}catch(e){}});},60);
+}
+
+/* ================= REFRESH ALL ================= */
+function refreshAll(animateKpi){
+  const S=snapshot();
+  syncControls();
+  updateCounter(S);
+  updateKpis(S,!!animateKpi);
+  setTrend(S);setStatus(S);setSite(S);setVendor(S);
+  if(chartsBuilt.sites)renderSites(S);
+  if(chartsBuilt.vendors)renderVendors(S);
+  if(chartsBuilt.reports)renderReports(S);
+  renderFeed(S);renderCal(S);renderPlanner(S);renderTable(S);
+}
+
+/* ================= DATA LOADING ================= */
+function setStatus2(state,text){
+  const el=document.getElementById('dataStatus');if(!el)return;
+  el.className='fb-status '+state;el.textContent=text;
+}
+function applyData(records,srcLabel){
+  RAW=records;
+  RAW.forEach(r=>{r.itype=((r.indent||'').split('/')[0]||'—').trim();});
+  TOTAL=RAW.length;
+  populateFilters();
+  const el=document.getElementById('fSrc');
+  if(el)el.innerHTML=srcLabel;
+  buildOverview(snapshot());
+  refreshAll(true);
+}
+async function loadData(isRefresh){
+  setStatus2('loading', isRefresh?'Refreshing…':'Loading live data…');
+  const btn=document.getElementById('fRefresh');if(btn)btn.classList.add('spin');
+  try{
+    const res=await fetch(CSV_URL+'&_cb='+Date.now(),{cache:'no-store'});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const text=await res.text();
+    const recs=csvToRecords(text);
+    if(!recs.length)throw new Error('no rows parsed');
+    const now=new Date().toLocaleString('en-IN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
+    applyData(recs,`Source: <a href="${CSV_URL}" target="_blank" rel="noopener">Google Sheet (live)</a> · <span id="fTotal">${recs.length}</span> line items`);
+    setStatus2('live','● Live · updated '+now);
+    if(isRefresh)toast('Data refreshed · '+recs.length+' line items');
+  }catch(err){
+    console.warn('Live fetch failed, using fallback:',err);
+    applyData(FALLBACK.slice(),`Source: cached snapshot (couldn’t reach live sheet) · <span id="fTotal">${FALLBACK.length}</span> line items`);
+    setStatus2('cached','● Cached data — sheet unreachable');
+    if(isRefresh)toast('Couldn’t reach the sheet — showing cached data');
+  }finally{
+    if(btn)btn.classList.remove('spin');
+    document.getElementById('skeleton').classList.add('hide');
+    document.querySelectorAll('.reveal').forEach(el=>el.classList.add('in'));
+    document.querySelectorAll('.reveal:not(.in)').forEach(el=>io.observe(el));
+  }
+}
+
+/* ================= REVEAL ON SCROLL ================= */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),{threshold:.12});
+
+/* ================= INIT ================= */
+window.addEventListener('load',()=>{
+  chartBase();initKpis();
+  const rf=document.getElementById('fRefresh');if(rf)rf.onclick=()=>loadData(true);
+  loadData(false);
+});
+window.addEventListener('resize',()=>{if(!isMobile()){sidebar.classList.remove('mobile-open');backdrop.classList.remove('show');}Object.values(CH).forEach(c=>{try{c.resize();}catch(e){}});});
+
+</script>
+</body>
+</html>
