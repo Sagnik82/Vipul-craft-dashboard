@@ -521,16 +521,7 @@ tbody tr:hover{background:var(--hover)}
           <div class="ch-head"><div><h3>Indent Line Items</h3><p id="tblCount">— records</p></div></div>
           <div class="tbl-scroll">
             <table id="tbl">
-              <thead><tr>
-                <th data-k="indent">Indent # <span class="arw">↕</span></th>
-                <th data-k="site">Site <span class="arw">↕</span></th>
-                <th data-k="item">Item <span class="arw">↕</span></th>
-                <th data-k="qty">Qty <span class="arw">↕</span></th>
-                <th data-k="vendor">Vendor <span class="arw">↕</span></th>
-                <th data-k="amount">Amount <span class="arw">↕</span></th>
-                <th data-k="billed">Billed <span class="arw">↕</span></th>
-                <th data-k="status">Status <span class="arw">↕</span></th>
-              </tr></thead>
+              <thead id="tblHead"></thead>
               <tbody id="tblBody"></tbody>
             </table>
           </div>
@@ -1932,33 +1923,36 @@ function mapCols(rows){
   const has=(s,...k)=>k.every(x=>s.includes(x));
   const find=(pred,fallbackIdx)=>{if(hi>=0){const h=rows[hi].map(x=>(x||'').toLowerCase().trim());for(let i=0;i<h.length;i++)if(pred(h[i]))return i;}return fallbackIdx;};
   const idx={
-    indent:find(s=>s.startsWith('indent number')||(has(s,'indent','number')&&!has(s,'items')),1),
+    indent:find(s=>s.startsWith('indent number')||(has(s,'indent','number')&&!has(s,'item')),1),
     created:find(s=>has(s,'creation')||(has(s,'creat','date')),2),
     site:find(s=>s==='site',3),
-    item:find(s=>has(s,'item','name')||s.startsWith('item'),4),
-    qty:find(s=>has(s,'number','items','indent')||has(s,'number of items in indent'),5),
+    item:find(s=>has(s,'item')&&has(s,'name'),4),               /* "Item Names ..." only, not "Item No" */
+    qty:find(s=>s==='quantity'||s.startsWith('quant')||has(s,'number of items in indent'),5),
     units:find(s=>s==='units'||s==='unit',6),
     rate:find(s=>s==='rate',7),
     amount:find(s=>s==='amount',8),
     vendor:find(s=>s.includes('vendor'),9),
     orderPlaced:find(s=>has(s,'order','placed'),10),
-    delivered:find(s=>has(s,'items','delivered')||has(s,'number','delivered'),11),
+    delivered:find(s=>has(s,'number','delivered')||has(s,'items','delivered'),11),
     status:find(s=>has(s,'delivery','status')||s==='status',12),
     deliveryDate:find(s=>has(s,'delivery','date'),13),
     invoice:find(s=>s.includes('invoice'),14),
     billed:find(s=>s.includes('billed'),15),
   };
-  return {idx,dataStart:hi>=0?hi+1:2};
+  return {idx,dataStart:hi>=0?hi+1:2,headerRow:hi>=0?rows[hi]:[]};
 }
 function csvToRecords(text){
   const rows=parseCSV(text).filter(r=>r.some(c=>(c||'').trim()!==''));
-  const {idx,dataStart}=mapCols(rows);
+  const {idx,dataStart,headerRow}=mapCols(rows);
+  const cols=[],colIdx=[];
+  headerRow.forEach((h,i)=>{const t=(h||'').trim();if(t){cols.push(t);colIdx.push(i);}});
   const out=[];
   for(let r=dataStart;r<rows.length;r++){
     const row=rows[r];const g=k=>idx[k]>=0?row[idx[k]]:'';
     const indent=txt(g('indent'));const site=txt(g('site'));const item=txt(g('item'));
     if(!indent&&!item&&!site)continue; /* skip blanks */
     let st=txt(g('status'));st=st||'Pending';
+    const _row={};colIdx.forEach((ci,j)=>{_row[cols[j]]=txt(row[ci]);}); /* raw cells keyed by header — powers the auto table */
     out.push({
       indent:indent||null, created:normDate(g('created')),
       site:site?(site.toLowerCase()==='factory'?'Factory':site):'Unknown',
@@ -1968,10 +1962,14 @@ function csvToRecords(text){
       orderPlaced:normDate(g('orderPlaced')), delivered:num(g('delivered')),
       status:st, deliveryDate:normDate(g('deliveryDate')),
       invoice:txt(g('invoice')), billed:num(g('billed')),
+      _row,
     });
   }
-  return out;
+  return {records:out, cols};
 }
+/* columns used for the auto table when we fall back to the cached snapshot */
+const FALLBACK_COLS=['Indent Number','Creation Date','Site','Item','Qty','Units','Vendor','Amount','Billed Amount','Delivery Status'];
+function fallbackRow(r){return {'Indent Number':r.indent||'','Creation Date':r.created||'','Site':r.site||'','Item':r.item||'','Qty':r.qty!=null?r.qty:'','Units':r.units||'','Vendor':r.vendor||'','Amount':r.amount!=null?r.amount:'','Billed Amount':r.billed!=null?r.billed:'','Delivery Status':r.status||''};}
 
 const fmtINR = n => '₹'+Math.round(n).toLocaleString('en-IN');
 const fmtK = n => n>=1e5 ? '₹'+(n/1e5).toFixed(1)+'L' : '₹'+Math.round(n/1000)+'k';
@@ -2291,21 +2289,41 @@ function renderPlanner(S){
 }
 function emptyMsg(m){return `<div style="text-align:center;padding:36px;color:var(--ink3);font-size:13px;font-weight:600">${m||'No records match the current filters'}</div>`;}
 
-/* table */
-let sortK='amount',sortDir=-1,page=1,perPage=8;
+/* ---- AUTO TABLE: renders every column present in the sheet ---- */
+let COLS=[], sortK=null, sortDir=1, page=1, perPage=10;
+function esc(s){return (s==null?'':(''+s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function numify(v){if(v==null)return null;const s=(''+v).replace(/[₹,\s]/g,'');if(s===''||isNaN(+s))return null;return +s;}
+function buildTableHead(){
+  const thead=document.getElementById('tblHead');if(!thead)return;
+  thead.innerHTML='<tr>'+COLS.map(c=>`<th data-k="${esc(c).replace(/"/g,'&quot;')}">${esc(c)} <span class="arw">↕</span></th>`).join('')+'</tr>';
+  thead.querySelectorAll('th').forEach(th=>th.onclick=()=>{
+    const k=th.dataset.k;
+    if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=1;}
+    thead.querySelectorAll('th').forEach(x=>{x.classList.remove('sorted');const a=x.querySelector('.arw');if(a)a.textContent='↕';});
+    th.classList.add('sorted');const a=th.querySelector('.arw');if(a)a.textContent=sortDir<0?'▼':'▲';
+    page=1;renderTable(snapshot());
+  });
+}
+function fmtCell(header,val){
+  const h=header.toLowerCase();
+  if(val==null||(''+val).trim()==='')return '<span style="color:var(--ink3)">—</span>';
+  if(/status/.test(h)){const ok=/deliver/i.test(val)&&!/pending/i.test(val);return `<span class="pill ${ok?'ok':'pend'}">${esc(val)}</span>`;}
+  if(/(amount|rate|billed)/.test(h)){const n=numify(val);if(n!=null)return `<span style="font-weight:700">${fmtINR(n)}</span>`;}
+  if(/indent number/.test(h))return `<span class="tag">${esc(val)}</span>`;
+  const s=''+val;
+  if(s.length>44)return `<span title="${esc(s).replace(/"/g,'&quot;')}">${esc(s.slice(0,44))}…</span>`;
+  return esc(s);
+}
 function renderTable(S){
-  const data=S.FD.slice().sort((a,b)=>{let x=a[sortK],y=b[sortK];if(x==null)x=sortDir<0?-Infinity:Infinity;if(y==null)y=sortDir<0?-Infinity:Infinity;
-    if(typeof x==='string')return sortDir*x.localeCompare(y);return sortDir*(x-y);});
+  const data=S.FD.slice();
+  if(sortK)data.sort((a,b)=>{const x=a._row?a._row[sortK]:'',y=b._row?b._row[sortK]:'';const nx=numify(x),ny=numify(y);
+    if(nx!=null&&ny!=null)return (nx-ny)*sortDir;
+    return (''+(x==null?'':x)).localeCompare(''+(y==null?'':y))*sortDir;});
   const pages=Math.max(1,Math.ceil(data.length/perPage));if(page>pages)page=pages;
   const slice=data.slice((page-1)*perPage,page*perPage);
-  document.getElementById('tblBody').innerHTML=slice.map((r,i)=>`<tr style="animation-delay:${i*0.035}s">
-    <td><span class="tag">${r.indent||'—'}</span></td><td>${r.site}</td>
-    <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis">${r.item||'—'}</td>
-    <td>${r.qty!=null?r.qty+' '+(r.units||''):'—'}</td><td>${r.vendor}</td>
-    <td style="font-weight:700">${r.amount!=null?fmtINR(r.amount):'—'}</td>
-    <td>${r.billed!=null?fmtINR(r.billed):'—'}</td>
-    <td><span class="pill ${r.status==='Delivered'?'ok':'pend'}">${r.status}</span></td></tr>`).join('')
-    ||`<tr><td colspan="8">${emptyMsg()}</td></tr>`;
+  document.getElementById('tblBody').innerHTML=slice.map((r,i)=>`<tr style="animation-delay:${i*0.03}s">`
+    +COLS.map(c=>`<td>${fmtCell(c, r._row?r._row[c]:'')}</td>`).join('')+`</tr>`).join('')
+    ||`<tr><td colspan="${COLS.length||8}">${emptyMsg()}</td></tr>`;
   document.getElementById('tblCount').textContent=data.length+' records';
   document.getElementById('pgInfo').textContent=`Showing ${data.length?((page-1)*perPage+1):0}–${Math.min(page*perPage,data.length)} of ${data.length}`;
   let b='<button class="pg-btn" '+(page<=1?'disabled':'')+' data-p="prev">‹</button>';
@@ -2313,12 +2331,8 @@ function renderTable(S){
     b+=`<button class="pg-btn ${p===page?'active':''}" data-p="${p}">${p}</button>`;}
   b+='<button class="pg-btn" '+(page>=pages?'disabled':'')+' data-p="next">›</button>';
   document.getElementById('pgBtns').innerHTML=b;
-  document.querySelectorAll('#pgBtns .pg-btn').forEach(btn=>btn.onclick=()=>{const p=btn.dataset.p;if(p==='prev')page--;else if(p==='next')page++;else page=+p;refreshAll();});
+  document.querySelectorAll('#pgBtns .pg-btn').forEach(btn=>btn.onclick=()=>{const p=btn.dataset.p;if(p==='prev')page--;else if(p==='next')page++;else page=+p;renderTable(snapshot());});
 }
-document.querySelectorAll('#tbl thead th').forEach(th=>th.onclick=()=>{
-  const k=th.dataset.k;if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=(k==='amount'||k==='billed'||k==='qty')?-1:1;}
-  document.querySelectorAll('#tbl thead th').forEach(x=>x.classList.remove('sorted'));th.classList.add('sorted');
-  th.querySelector('.arw').textContent=sortDir<0?'▼':'▲';refreshAll();});
 
 /* ================= COUNTER ================= */
 function updateCounter(S){
@@ -2356,10 +2370,14 @@ function setStatus2(state,text){
   const el=document.getElementById('dataStatus');if(!el)return;
   el.className='fb-status '+state;el.textContent=text;
 }
-function applyData(records,srcLabel){
+function applyData(records,srcLabel,cols){
   RAW=records;
-  RAW.forEach(r=>{r.itype=((r.indent||'').split('/')[0]||'—').trim();});
+  RAW.forEach(r=>{const m=(r.indent||'').match(/^[A-Za-z]+/);r.itype=m?m[0].toUpperCase():'—';});
   TOTAL=RAW.length;
+  COLS=(cols&&cols.length)?cols:FALLBACK_COLS;
+  sortK=COLS.includes('S. No.')?'S. No.':COLS[0];
+  sortDir=1;page=1;
+  buildTableHead();
   populateFilters();
   const el=document.getElementById('fSrc');
   if(el)el.innerHTML=srcLabel;
@@ -2373,15 +2391,16 @@ async function loadData(isRefresh){
     const res=await fetch(CSV_URL+'&_cb='+Date.now(),{cache:'no-store'});
     if(!res.ok)throw new Error('HTTP '+res.status);
     const text=await res.text();
-    const recs=csvToRecords(text);
-    if(!recs.length)throw new Error('no rows parsed');
+    const parsed=csvToRecords(text);
+    if(!parsed.records.length)throw new Error('no rows parsed');
     const now=new Date().toLocaleString('en-IN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
-    applyData(recs,`Source: <a href="${CSV_URL}" target="_blank" rel="noopener">Google Sheet (live)</a> · <span id="fTotal">${recs.length}</span> line items`);
+    applyData(parsed.records,`Source: <a href="${CSV_URL}" target="_blank" rel="noopener">Google Sheet (live)</a> · <span id="fTotal">${parsed.records.length}</span> line items`,parsed.cols);
     setStatus2('live','● Live · updated '+now);
-    if(isRefresh)toast('Data refreshed · '+recs.length+' line items');
+    if(isRefresh)toast('Data refreshed · '+parsed.records.length+' line items');
   }catch(err){
     console.warn('Live fetch failed, using fallback:',err);
-    applyData(FALLBACK.slice(),`Source: cached snapshot (couldn’t reach live sheet) · <span id="fTotal">${FALLBACK.length}</span> line items`);
+    const fb=FALLBACK.map(r=>Object.assign({},r,{_row:fallbackRow(r)}));
+    applyData(fb,`Source: cached snapshot (couldn’t reach live sheet) · <span id="fTotal">${fb.length}</span> line items`,FALLBACK_COLS);
     setStatus2('cached','● Cached data — sheet unreachable');
     if(isRefresh)toast('Couldn’t reach the sheet — showing cached data');
   }finally{
